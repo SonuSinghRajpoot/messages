@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Expenza blue, so this build is easy to tell apart from the Compose MySMS (indigo). -->
+    <color name="ic_launcher_background">#2563EB</color>
+    <color name="launch_bg">#F8FAFC</color>
+</resources>

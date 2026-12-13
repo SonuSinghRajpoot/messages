@@ -1,0 +1,10 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Enum names mirror the Kotlin engine's enums (sent as strings over the channel).
+    constant_identifier_names: false
