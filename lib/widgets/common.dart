@@ -350,7 +350,8 @@ class Highlighted extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = style ?? DefaultTextStyle.of(context).style;
     final cleaned = terms.map((t) => t.trim()).where((t) => t.length >= 2).toList();
-    if (cleaned.isEmpty) return Text(text, style: base, maxLines: maxLines, overflow: TextOverflow.ellipsis);
+    if (cleaned.isEmpty)
+      return Text(text, style: base, maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis);
     final re = RegExp(cleaned.map(RegExp.escape).join('|'), caseSensitive: false);
     var src = text;
     // Show the first match even when it is deep in a long message.
@@ -376,7 +377,7 @@ class Highlighted extends StatelessWidget {
     return Text.rich(
       TextSpan(style: base, children: spans),
       maxLines: maxLines,
-      overflow: TextOverflow.ellipsis,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
     );
   }
 }
