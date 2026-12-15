@@ -87,13 +87,19 @@ class _MySmsAppState extends State<MySmsApp> {
   @override
   Widget build(BuildContext context) {
     final m = AppScope.of(context);
-    final seed = m.wallpaperColors && m.wallpaperSeed != null ? Color(m.wallpaperSeed!) : null;
+    // Android's own colours when they come from the wallpaper; with Samsung's Colour palette off
+    // they are a stock blue, so the palette is built from the wallpaper's main colour instead.
+    ColorScheme? wallpaper(Brightness b, String mode) => !m.wallpaperColors
+        ? null
+        : m.paletteOff && m.wallpaperColor != null
+        ? AppTheme.wallpaperScheme(b, seed: m.wallpaperColor, contrast: m.contrast)
+        : AppTheme.wallpaperScheme(b, roles: m.systemColors(mode), seed: m.wallpaperSeed, contrast: m.contrast);
     return MaterialApp(
       title: 'Messages',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
-      theme: AppTheme.light(seed: seed),
-      darkTheme: AppTheme.dark(seed: seed),
+      theme: AppTheme.light(wallpaper: wallpaper(Brightness.light, 'light'), contrast: m.contrast),
+      darkTheme: AppTheme.dark(wallpaper: wallpaper(Brightness.dark, 'dark'), contrast: m.contrast),
       themeMode: switch (m.themeMode) {
         'LIGHT' => ThemeMode.light,
         'DARK' => ThemeMode.dark,

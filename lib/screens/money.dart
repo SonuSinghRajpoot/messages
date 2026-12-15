@@ -73,7 +73,9 @@ class MoneyHeader extends StatelessWidget {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 4),
+          // 12 dp above (with the chips' or balance cards' own space) and 12 below, so the toggle
+          // sits clear of the conversation cards. The list view's day heading brings its own space.
+          padding: EdgeInsets.fromLTRB(AppDesign.screenH, 4, AppDesign.screenH, list ? 0 : 12),
           child: ConnectedButtons<bool>(
             segments: const [(false, 'Chats'), (true, 'Transactions')],
             selected: list,

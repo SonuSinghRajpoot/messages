@@ -741,35 +741,39 @@ class _AutoPayRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           child: Row(
             children: [
-              // Date tile: sets scheduled debits apart from the paid history's icons.
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: soon ? context.colors.primaryContainer : context.colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${d.day}',
-                      style: context.text.titleSmall?.copyWith(
-                        height: 1.1,
-                        fontWeight: FontWeight.w700,
-                        color: soon ? context.colors.onPrimaryContainer : null,
+              // Date tile: sets scheduled debits apart from the paid history's icons. A small badge,
+              // so its text grows only to 1.3x (the date is also in the text beside it).
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: soon ? context.colors.primaryContainer : context.colors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '${d.day}',
+                        style: context.text.titleSmall?.copyWith(
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          color: soon ? context.colors.onPrimaryContainer : null,
+                        ),
                       ),
-                    ),
-                    Text(
-                      DateFormat('MMM').format(d).toUpperCase(),
-                      style: context.text.labelSmall?.copyWith(
-                        height: 1.1,
-                        fontSize: 9,
-                        letterSpacing: 0.6,
-                        color: soon ? context.colors.onPrimaryContainer : context.textSecondary,
+                      Text(
+                        DateFormat('MMM').format(d).toUpperCase(),
+                        style: context.text.labelSmall?.copyWith(
+                          height: 1.1,
+                          fontSize: 9,
+                          letterSpacing: 0.6,
+                          color: soon ? context.colors.onPrimaryContainer : context.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
@@ -907,7 +911,7 @@ class _PaidHistoryState extends State<_PaidHistory> {
                 ),
                 GroupedList(
                   margin: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 12),
-                  children: [for (final b in entry.value) _PaidRow(bill: b)],
+                  children: [for (final b in entry.value) _PaidRow(bill: b, byCard: view == _PaidView.card)],
                 ),
               ],
             ],
@@ -919,17 +923,25 @@ class _PaidHistoryState extends State<_PaidHistory> {
 }
 
 class _PaidRow extends StatelessWidget {
-  const _PaidRow({required this.bill});
+  const _PaidRow({required this.bill, this.byCard = false});
   final Bill bill;
+
+  /// In the "By card" view the group heading already names the card.
+  final bool byCard;
+
+  /// "07 Dec" this year, "07 Dec 25" in other years.
+  static String _date(DateTime d) => DateFormat(d.year == DateTime.now().year ? 'dd MMM' : 'dd MMM yy').format(d);
 
   @override
   Widget build(BuildContext context) {
     final b = bill;
     final amount = _PaidHistory.amountOf(b);
-    // "Card: 1234, Paid on: 05 Dec 26"
+    // "Loan: 4400, Due: 07 Dec, Paid: 13 Dec". The number only when the card or loan has no
+    // name of your own, and not in the "By card" view, whose heading names it.
     final meta = [
-      if (b.last4 != null) '${b.accountLabel}: ${b.last4}',
-      if (b.paidAt != null) 'Paid on: ${DateFormat('dd MMM yy').format(Fmt.of(b.paidAt!))}',
+      if (b.last4 != null && (b.nickname?.trim().isEmpty ?? true) && !byCard) '${b.accountLabel}: ${b.last4}',
+      'Due: ${_date(b.dueDate)}',
+      if (b.paidAt != null) 'Paid: ${_date(Fmt.of(b.paidAt!))}',
     ].join(', ');
     final strong = context.text.bodyLarge?.copyWith(fontWeight: FontWeight.w500);
     return InkWell(
@@ -980,7 +992,12 @@ class _PaidRow extends StatelessWidget {
                 children: [
                   Text(b.displayName, style: strong, maxLines: 1, overflow: TextOverflow.ellipsis),
                   if (meta.isNotEmpty)
-                    Text(meta, style: context.text.bodySmall?.copyWith(color: context.textSecondary), maxLines: 1),
+                    Text(
+                      meta,
+                      style: context.text.bodySmall?.copyWith(color: context.textSecondary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                 ],
               ),
             ),

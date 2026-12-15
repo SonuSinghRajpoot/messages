@@ -635,36 +635,40 @@ class _BillsDueCard extends StatelessWidget {
           children: [
             // The (earliest) due date itself, "23 / DEC", instead of a calendar icon.
             ExcludeSemantics(
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${first.dueDate.day}',
-                      style: context.text.titleMedium?.copyWith(
-                        height: 1.05,
-                        fontWeight: FontWeight.w700,
-                        color: accent,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+              child: MediaQuery.withClampedTextScaling(
+                // A small date badge: its text grows only to 1.3x (the date is also in the text beside it).
+                maxScaleFactor: 1.3,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '${first.dueDate.day}',
+                        style: context.text.titleMedium?.copyWith(
+                          height: 1.05,
+                          fontWeight: FontWeight.w700,
+                          color: accent,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                    ),
-                    Text(
-                      DateFormat('MMM').format(first.dueDate).toUpperCase(),
-                      style: context.text.labelSmall?.copyWith(
-                        height: 1.1,
-                        fontSize: 9.5,
-                        letterSpacing: 0.6,
-                        fontWeight: FontWeight.w600,
-                        color: accent,
+                      Text(
+                        DateFormat('MMM').format(first.dueDate).toUpperCase(),
+                        style: context.text.labelSmall?.copyWith(
+                          height: 1.1,
+                          fontSize: 9.5,
+                          letterSpacing: 0.6,
+                          fontWeight: FontWeight.w600,
+                          color: accent,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -813,24 +817,30 @@ class _ConversationRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Tapping the picture selects, as in Google Messages.
-                  GestureDetector(
+                  Semantics(
+                    button: true,
+                    label: selected ? 'Deselect' : 'Select',
+                    excludeSemantics: true,
                     onTap: onAvatarTap,
-                    child: AnimatedSwitcher(
-                      duration: Motion.pick(context, Motion.fast),
-                      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                      child: selected
-                          ? Container(
-                              key: const ValueKey('check'),
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
-                              alignment: Alignment.center,
-                              child: HeroIcon(AppIcons.check, size: 22, color: context.colors.onPrimary),
-                            )
-                          : KeyedSubtree(
-                              key: const ValueKey('avatar'),
-                              child: Avatar(name: c.name, address: c.address, business: c.business, size: 44),
-                            ),
+                    child: GestureDetector(
+                      onTap: onAvatarTap,
+                      child: AnimatedSwitcher(
+                        duration: Motion.pick(context, Motion.fast),
+                        transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+                        child: selected
+                            ? Container(
+                                key: const ValueKey('check'),
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
+                                alignment: Alignment.center,
+                                child: HeroIcon(AppIcons.check, size: 22, color: context.colors.onPrimary),
+                              )
+                            : KeyedSubtree(
+                                key: const ValueKey('avatar'),
+                                child: Avatar(name: c.name, address: c.address, business: c.business, size: 44),
+                              ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -843,6 +853,8 @@ class _ConversationRow extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 c.name,
+                                // Unread is only bold and a dot on screen: say it for TalkBack.
+                                semanticsLabel: bold ? 'Unread, ${c.name}' : null,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: context.text.titleMedium?.copyWith(
@@ -987,11 +999,13 @@ class _OtpOrDotState extends State<_OtpOrDot> {
   Widget build(BuildContext context) {
     if (!_fresh) {
       return widget.unread
-          ? Container(
-              margin: const EdgeInsets.only(left: 8, top: 6),
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
+          ? ExcludeSemantics(
+              child: Container(
+                margin: const EdgeInsets.only(left: 8, top: 6),
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
+              ),
             )
           : const SizedBox.shrink();
     }

@@ -31,10 +31,12 @@ class AppDesign {
 
   // Light
   static const Color textPrimary = Color(0xFF1E293B);
-  static const Color textSecondary = Color(0xFF64748B);
+  // 5.4:1 on the grey page behind grouped lists, 5.9:1 on white: WCAG AA (4.5:1) everywhere
+  // secondary text sits, including straight on the page (group headings).
+  static const Color textSecondary = Color(0xFF56657A);
   // Tertiary text (timestamps, hints) meets WCAG AA 4.5:1 on the surfaces. Lighter than this
   // fails, so in light mode it matches textSecondary. Borders keep the softer [outlineLight].
-  static const Color textTertiary = Color(0xFF64748B);
+  static const Color textTertiary = Color(0xFF56657A);
   static const Color outlineLight = Color(0xFF94A3B8);
   static const Color surface = Color(0xFFF8FAFC);
   static const Color surfaceElevated = Colors.white;
@@ -51,9 +53,12 @@ class AppDesign {
   static const Color darkBorder = Color(0xFF2E2E2E);
 
   // Semantic
-  static const Color error = Color(0xFFEF4444);
+  // Red 800: 5.6:1 on white, 5.1:1 on the grey page, so error lines ("Not sent · Tap to retry")
+  // are readable. Red 500 was 3.8:1.
+  static const Color error = Color(0xFFC62828);
   static const Color errorDark = Color(0xFFF87171);
-  static const Color success = Color(0xFF10B981);
+  // Emerald 700: white on it is 5.5:1 (the "Paid" button); emerald 500 was 2.5:1.
+  static const Color success = Color(0xFF047857);
   static const Color successDark = Color(0xFF34D399);
   // Amber 700: amber 500 (#F59E0B) is only ~2:1 on white, too faint for small text and the
   // date tiles; this is ~5:1 on white and ~5.7:1 on its own 14% tint.

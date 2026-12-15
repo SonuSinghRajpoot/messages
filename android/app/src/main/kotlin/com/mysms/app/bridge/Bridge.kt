@@ -217,12 +217,29 @@ class Bridge(private val activity: Activity, private val c: AppContainer, messen
             "version" to runCatching { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }.getOrNull(),
             "channels" to channelStatus(),
             "wallpaperSeed" to runCatching { activity.getColor(android.R.color.system_accent1_500) }.getOrNull(),
+            // The exact colour roles Android's own UI uses (Android 14+), for wallpaper colours. They
+            // follow the style picked in Wallpaper & style and the Colour contrast setting.
+            "systemColors" to systemColors(),
+            // Samsung's Colour palette switched off: Android then hands every app Samsung's stock blue
+            // instead of wallpaper colours, so the app reads the wallpaper's main colour itself.
+            "paletteOff" to paletteOff(),
+            "wallpaperColor" to wallpaperColor(),
+            // Settings › Accessibility › Colour contrast: 0 standard, 0.5 medium, 1 high.
+            "contrast" to runCatching {
+                activity.getSystemService(android.app.UiModeManager::class.java).contrast.toDouble()
+            }.getOrDefault(0.0),
         )
         "perf" -> { com.mysms.app.Perf.mark("dart: " + call.argument<String>("name")); true }
         "settings" -> settingsMap()
         "setSetting" -> { setSetting(call.argument<String>("key")!!, call.argument<Any>("value")); settingsMap() }
         "consumeNav" -> pendingNav.also { pendingNav = null }
         "openAppSettings" -> start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")))
+        // Android's "Default apps" page, to change the SMS app.
+        "openDefaultApps" -> start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        // This app's notification settings.
+        "openNotificationSettings" -> start(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName),
+        )
         "openChannel" -> start(
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
@@ -729,4 +746,51 @@ class Bridge(private val activity: Activity, private val c: AppContainer, messen
         const val REQ_ROLE = 4101
         const val REQ_PERMISSION = 4102
     }
+
+    /** Android's colour roles for light and dark ("primary", "surfaceContainer", ...); missing ones are left out. */
+    private fun systemColors(): Map<String, Map<String, Int>> {
+        val roles = mapOf(
+            "primary" to "primary", "onPrimary" to "on_primary",
+            "primaryContainer" to "primary_container", "onPrimaryContainer" to "on_primary_container",
+            "secondary" to "secondary", "onSecondary" to "on_secondary",
+            "secondaryContainer" to "secondary_container", "onSecondaryContainer" to "on_secondary_container",
+            "tertiary" to "tertiary", "onTertiary" to "on_tertiary",
+            "tertiaryContainer" to "tertiary_container", "onTertiaryContainer" to "on_tertiary_container",
+            "error" to "error", "onError" to "on_error",
+            "errorContainer" to "error_container", "onErrorContainer" to "on_error_container",
+            "surface" to "surface", "onSurface" to "on_surface", "onSurfaceVariant" to "on_surface_variant",
+            "surfaceDim" to "surface_dim", "surfaceBright" to "surface_bright",
+            "surfaceContainerLowest" to "surface_container_lowest", "surfaceContainerLow" to "surface_container_low",
+            "surfaceContainer" to "surface_container", "surfaceContainerHigh" to "surface_container_high",
+            "surfaceContainerHighest" to "surface_container_highest",
+            "outline" to "outline", "outlineVariant" to "outline_variant",
+        )
+        val res = activity.resources
+        return listOf("light", "dark").associateWith { mode ->
+            buildMap {
+                for ((role, name) in roles) {
+                    @Suppress("DiscouragedApi")
+                    val id = res.getIdentifier("system_${name}_$mode", "color", "android")
+                    if (id != 0) runCatching { activity.getColor(id) }.getOrNull()?.let { put(role, it) }
+                }
+            }
+        }
+    }
+
+    /**
+     * True when the phone's own palette is off (Samsung One UI: Wallpaper and style › Colour
+     * palette). False when on, on phones without the setting, or when it can't be read.
+     */
+    private fun paletteOff(): Boolean = runCatching {
+        android.provider.Settings.System.getString(activity.contentResolver, "wallpapertheme_state") == "0"
+    }.getOrDefault(false)
+
+    /**
+     * The home-screen wallpaper's main colour (no permission needed), or null. Photo wallpapers
+     * report it; Samsung's layered live wallpapers don't, and Samsung keeps its own value private.
+     */
+    private fun wallpaperColor(): Int? = runCatching {
+        android.app.WallpaperManager.getInstance(activity)
+            .getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb()
+    }.getOrNull()
 }

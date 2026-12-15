@@ -39,10 +39,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         app.sms.markThreadRead(threadId)
                         app.notifier.cancel(threadId)
                     }
-                    // Deletes only the message shown; earlier unread ones stay unread in the app.
+                    // Deletes the newest message; the notification then shows any other unread ones, quietly.
                     ACTION_DELETE_MESSAGE -> if (messageId >= 0) {
                         app.sms.loadMessage(messageId)?.let { m -> app.recycleBin.move(listOf(m)) { app.categorize(it) } }
-                        if (threadId >= 0) app.notifier.cancel(threadId)
+                        if (threadId >= 0) app.notifier.notifyThread(threadId, silent = true)
                     }
                     // Copy keeps the notification until the OTP expires (SPEC.md §8.2).
                     ACTION_COPY_OTP -> if (messageId >= 0) app.sms.markMessageRead(messageId)

@@ -17,6 +17,16 @@ class Avatar extends StatelessWidget {
   final bool business;
   final double size;
 
+  /// Java/Kotlin String.hashCode (signed 32-bit). Dart's `%` never goes negative, so
+  /// `_javaHash(s) % n` matches Kotlin's Math.floorMod(s.hashCode(), n).
+  static int _javaHash(String s) {
+    var h = 0;
+    for (final u in s.codeUnits) {
+      h = (31 * h + u) & 0xFFFFFFFF;
+    }
+    return h >= 0x80000000 ? h - 0x100000000 : h;
+  }
+
   static const _palette = [
     (Color(0xFFDBEAFE), Color(0xFF1E40AF)),
     (Color(0xFFE0E7FF), Color(0xFF3730A3)),
@@ -41,7 +51,8 @@ class Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (business) return _businessTile(context);
     // Colour follows the person (their name), so one contact keeps one colour across numbers.
-    final key = (name.trim().isNotEmpty ? name.trim().toLowerCase() : address).hashCode.abs();
+    // Same rule as the notification picture (Kotlin String.hashCode), so a person has one colour.
+    final key = _javaHash(name.trim().isNotEmpty ? name.trim().toLowerCase() : address);
     final (bg, fg) = (context.isDark ? _paletteDark : _palette)[key % _palette.length];
     final words = name
         .trim()
@@ -188,7 +199,8 @@ class ConnectedButtons<T> extends StatelessWidget {
       child: AnimatedContainer(
         duration: Motion.pick(context, Motion.medium),
         curve: Curves.easeOutBack,
-        height: 40,
+        // At least 40 dp; grows with large text instead of clipping the label.
+        constraints: const BoxConstraints(minHeight: 40),
         decoration: BoxDecoration(color: on ? context.colors.primary : context.card, borderRadius: radius),
         child: Material(
           type: MaterialType.transparency,
@@ -200,8 +212,18 @@ class ConnectedButtons<T> extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     onChanged(value);
                   },
-            child: Center(
-              child: Text(label, style: context.text.labelLarge?.copyWith(color: fg)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Center(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: context.text.labelLarge?.copyWith(color: fg),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

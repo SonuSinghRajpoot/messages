@@ -11,92 +11,175 @@ class AppTheme {
   /// Built once per seed. A fresh ThemeData on every rebuild never compares equal (its
   /// state-based borders are new closures), so MaterialApp would animate a "theme change" each
   /// time the app's data updates, briefly giving every chip the unselected border.
-  static final Map<(Color?, Brightness), ThemeData> _cache = {};
+  static final Map<(ColorScheme?, Brightness, double), ThemeData> _cache = {};
 
-  static ThemeData light({Color? seed}) => _cache.putIfAbsent((seed, Brightness.light), () => _light(seed: seed));
+  /// [wallpaper]: a scheme from [wallpaperScheme], or null for the app's blue. [contrast] is
+  /// Android's Colour contrast setting (0, 0.5 or 1); wallpaper schemes already include it.
+  static ThemeData light({ColorScheme? wallpaper, double contrast = 0}) => _cache.putIfAbsent((
+    wallpaper,
+    Brightness.light,
+    contrast,
+  ), () => wallpaper != null ? _build(wallpaper, seeded: true) : _light(contrast));
 
-  static ThemeData dark({Color? seed}) => _cache.putIfAbsent((seed, Brightness.dark), () => _dark(seed: seed));
+  static ThemeData dark({ColorScheme? wallpaper, double contrast = 0}) => _cache.putIfAbsent((
+    wallpaper,
+    Brightness.dark,
+    contrast,
+  ), () => wallpaper != null ? _build(wallpaper, seeded: true) : _dark(contrast));
 
-  static ThemeData _light({Color? seed}) => _build(
-    seeded: seed != null,
-    seed != null
-        ? ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light)
-        : const ColorScheme(
-            brightness: Brightness.light,
-            primary: AppDesign.primary,
-            onPrimary: Colors.white,
-            primaryContainer: Color(0xFFDBEAFE),
-            onPrimaryContainer: Color(0xFF1E3A8A),
-            secondary: AppDesign.secondary,
-            onSecondary: Colors.white,
-            secondaryContainer: Color(0xFFE0E7FF),
-            onSecondaryContainer: Color(0xFF312E81),
-            tertiary: AppDesign.success,
-            onTertiary: Colors.white,
-            error: AppDesign.error,
-            onError: Colors.white,
-            errorContainer: Color(0xFFFEE2E2),
-            onErrorContainer: Color(0xFF7F1D1D),
-            surface: AppDesign.surface,
-            onSurface: AppDesign.textPrimary,
-            onSurfaceVariant: AppDesign.textSecondary,
-            surfaceContainerLowest: AppDesign.surfaceElevated,
-            surfaceContainerLow: Colors.white,
-            surfaceContainer: Color(0xFFF1F5F9),
-            surfaceContainerHigh: Color(0xFFF1F5F9),
-            surfaceContainerHighest: Color(0xFFE2E8F0),
-            outline: AppDesign.outlineLight,
-            outlineVariant: Color(0xFFCBD5E1),
-            inverseSurface: Color(0xFF1E293B),
-            onInverseSurface: Color(0xFFF8FAFC),
-            inversePrimary: Color(0xFF93C5FD),
-            shadow: Colors.black,
-            scrim: Colors.black,
-          ),
-  );
+  /// Wallpaper colours: Android's own colour roles ([roles], Android 14+), so the app matches the
+  /// system exactly, including the Wallpaper & style palette and Colour contrast. Roles Android
+  /// doesn't give are filled from the wallpaper's [seed]. Null when neither is known.
+  static ColorScheme? wallpaperScheme(
+    Brightness brightness, {
+    Map<String, Object?>? roles,
+    int? seed,
+    double contrast = 0,
+  }) {
+    final primary = roles?['primary'] as int?;
+    if (primary == null && seed == null) return null;
+    final base = ColorScheme.fromSeed(
+      seedColor: Color(seed ?? primary!),
+      brightness: brightness,
+      contrastLevel: contrast.clamp(-1.0, 1.0),
+    );
+    if (primary == null) return base;
+    Color? c(String role) => switch (roles![role]) {
+      final int v => Color(v),
+      _ => null,
+    };
+    return base.copyWith(
+      primary: c('primary'),
+      onPrimary: c('onPrimary'),
+      primaryContainer: c('primaryContainer'),
+      onPrimaryContainer: c('onPrimaryContainer'),
+      secondary: c('secondary'),
+      onSecondary: c('onSecondary'),
+      secondaryContainer: c('secondaryContainer'),
+      onSecondaryContainer: c('onSecondaryContainer'),
+      tertiary: c('tertiary'),
+      onTertiary: c('onTertiary'),
+      tertiaryContainer: c('tertiaryContainer'),
+      onTertiaryContainer: c('onTertiaryContainer'),
+      error: c('error'),
+      onError: c('onError'),
+      errorContainer: c('errorContainer'),
+      onErrorContainer: c('onErrorContainer'),
+      surface: c('surface'),
+      onSurface: c('onSurface'),
+      onSurfaceVariant: c('onSurfaceVariant'),
+      surfaceDim: c('surfaceDim'),
+      surfaceBright: c('surfaceBright'),
+      surfaceContainerLowest: c('surfaceContainerLowest'),
+      surfaceContainerLow: c('surfaceContainerLow'),
+      surfaceContainer: c('surfaceContainer'),
+      surfaceContainerHigh: c('surfaceContainerHigh'),
+      surfaceContainerHighest: c('surfaceContainerHighest'),
+      outline: c('outline'),
+      outlineVariant: c('outlineVariant'),
+    );
+  }
 
-  static ThemeData _dark({Color? seed}) => _build(
-    seeded: seed != null,
-    seed != null
-        ? ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark)
-        : const ColorScheme(
-            brightness: Brightness.dark,
-            primary: AppDesign.primaryDark,
-            onPrimary: Colors.white,
-            primaryContainer: Color(0xFF1E3A8A),
-            onPrimaryContainer: Color(0xFFDBEAFE),
-            secondary: AppDesign.secondaryDark,
-            onSecondary: Colors.black,
-            secondaryContainer: Color(0xFF312E81),
-            onSecondaryContainer: Color(0xFFE0E7FF),
-            tertiary: AppDesign.successDark,
-            onTertiary: Colors.black,
-            error: AppDesign.errorDark,
-            onError: Colors.black,
-            errorContainer: Color(0xFF7F1D1D),
-            onErrorContainer: Color(0xFFFEE2E2),
-            surface: AppDesign.darkSurface,
-            onSurface: AppDesign.darkTextPrimary,
-            onSurfaceVariant: AppDesign.darkTextSecondary,
-            surfaceContainerLowest: AppDesign.darkSurfaceElevated,
-            surfaceContainerLow: Color(0xFF1A1A1A),
-            surfaceContainer: Color(0xFF1E1E1E),
-            surfaceContainerHigh: AppDesign.darkContainerHigh,
-            surfaceContainerHighest: Color(0xFF333333),
-            outline: AppDesign.outlineDark,
-            outlineVariant: AppDesign.darkBorder,
-            inverseSurface: Color(0xFFF3F3F3),
-            onInverseSurface: Color(0xFF121212),
-            inversePrimary: AppDesign.primary,
-            shadow: Colors.black,
-            scrim: Colors.black,
-          ),
-  );
-
-  static ThemeData _build(ColorScheme s, {bool seeded = false}) {
+  /// The app's blue at Android's medium (0.5) or high (1) Colour contrast: secondary text and
+  /// outlines step up to near the main text colour, and at high contrast the blue darkens.
+  static ColorScheme _contrasted(ColorScheme s, double contrast) {
+    if (contrast < 0.25) return s;
     final dark = s.brightness == Brightness.dark;
-    // With wallpaper colours, greys come from the seeded scheme so they share its tint.
-    final tokens = seeded
+    final high = contrast >= 0.75;
+    return s.copyWith(
+      onSurfaceVariant: dark
+          ? (high ? const Color(0xFFE0E0E0) : const Color(0xFFC4C4C4))
+          : (high ? const Color(0xFF1E293B) : const Color(0xFF334155)),
+      outline: dark ? const Color(0xFFA0A0A0) : const Color(0xFF475569),
+      outlineVariant: dark ? const Color(0xFF707070) : const Color(0xFF94A3B8),
+      primary: high ? (dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8)) : null,
+      onPrimary: high && dark ? Colors.black : null,
+    );
+  }
+
+  static ThemeData _light(double contrast) => _build(
+    contrast: contrast,
+    _contrasted(
+      const ColorScheme(
+        brightness: Brightness.light,
+        primary: AppDesign.primary,
+        onPrimary: Colors.white,
+        primaryContainer: Color(0xFFDBEAFE),
+        onPrimaryContainer: Color(0xFF1E3A8A),
+        secondary: AppDesign.secondary,
+        onSecondary: Colors.white,
+        secondaryContainer: Color(0xFFE0E7FF),
+        onSecondaryContainer: Color(0xFF312E81),
+        tertiary: AppDesign.success,
+        onTertiary: Colors.white,
+        error: AppDesign.error,
+        onError: Colors.white,
+        errorContainer: Color(0xFFFEE2E2),
+        onErrorContainer: Color(0xFF7F1D1D),
+        surface: AppDesign.surface,
+        onSurface: AppDesign.textPrimary,
+        onSurfaceVariant: AppDesign.textSecondary,
+        surfaceContainerLowest: AppDesign.surfaceElevated,
+        surfaceContainerLow: Colors.white,
+        surfaceContainer: Color(0xFFF1F5F9),
+        surfaceContainerHigh: Color(0xFFF1F5F9),
+        surfaceContainerHighest: Color(0xFFE2E8F0),
+        outline: AppDesign.outlineLight,
+        outlineVariant: Color(0xFFCBD5E1),
+        inverseSurface: Color(0xFF1E293B),
+        onInverseSurface: Color(0xFFF8FAFC),
+        inversePrimary: Color(0xFF93C5FD),
+        shadow: Colors.black,
+        scrim: Colors.black,
+      ),
+      contrast,
+    ),
+  );
+
+  static ThemeData _dark(double contrast) => _build(
+    contrast: contrast,
+    _contrasted(
+      const ColorScheme(
+        brightness: Brightness.dark,
+        primary: AppDesign.primaryDark,
+        onPrimary: Colors.white,
+        primaryContainer: Color(0xFF1E3A8A),
+        onPrimaryContainer: Color(0xFFDBEAFE),
+        secondary: AppDesign.secondaryDark,
+        onSecondary: Colors.black,
+        secondaryContainer: Color(0xFF312E81),
+        onSecondaryContainer: Color(0xFFE0E7FF),
+        tertiary: AppDesign.successDark,
+        onTertiary: Colors.black,
+        error: AppDesign.errorDark,
+        onError: Colors.black,
+        errorContainer: Color(0xFF7F1D1D),
+        onErrorContainer: Color(0xFFFEE2E2),
+        surface: AppDesign.darkSurface,
+        onSurface: AppDesign.darkTextPrimary,
+        onSurfaceVariant: AppDesign.darkTextSecondary,
+        surfaceContainerLowest: AppDesign.darkSurfaceElevated,
+        surfaceContainerLow: Color(0xFF1A1A1A),
+        surfaceContainer: Color(0xFF1E1E1E),
+        surfaceContainerHigh: AppDesign.darkContainerHigh,
+        surfaceContainerHighest: Color(0xFF333333),
+        outline: AppDesign.outlineDark,
+        outlineVariant: AppDesign.darkBorder,
+        inverseSurface: Color(0xFFF3F3F3),
+        onInverseSurface: Color(0xFF121212),
+        inversePrimary: AppDesign.primary,
+        shadow: Colors.black,
+        scrim: Colors.black,
+      ),
+      contrast,
+    ),
+  );
+
+  static ThemeData _build(ColorScheme s, {bool seeded = false, double contrast = 0}) {
+    final dark = s.brightness == Brightness.dark;
+    // With wallpaper colours (or raised contrast), greys come from the scheme so they share its
+    // tint and contrast.
+    final tokens = seeded || contrast >= 0.25
         ? AppTokens(textSecondary: s.onSurfaceVariant, textTertiary: s.onSurfaceVariant, border: s.outlineVariant)
         : AppTokens(
             textSecondary: dark ? AppDesign.darkTextSecondary : AppDesign.textSecondary,

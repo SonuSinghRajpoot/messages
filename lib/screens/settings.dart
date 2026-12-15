@@ -80,13 +80,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _Row(
                 icon: AppIcons.swatch,
                 title: 'Colors',
-                value: m.wallpaperColors ? 'Wallpaper (Material You)' : 'App theme (Expenza blue)',
+                value: m.wallpaperColors ? 'Wallpaper (Material You)' : 'Messages blue',
                 onTap: () async {
                   final v = await pickSheet<String>(
                     context,
                     title: 'Colors',
                     selected: s['colorSource'] as String? ?? 'APP',
-                    options: const [('APP', 'App theme (Expenza blue)'), ('WALLPAPER', 'Wallpaper (Material You)')],
+                    options: const [('APP', 'Messages blue'), ('WALLPAPER', 'Wallpaper (Material You)')],
                   );
                   if (v != null) m.set('colorSource', v);
                 },
@@ -331,8 +331,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: 'Default SMS app',
                 value: m.isDefault ? 'Messages is your default SMS app' : 'Not default — tap to set',
                 warn: !m.isDefault,
+                // Already default: open Android's Default apps page, where it can be changed.
                 onTap: m.isDefault
-                    ? null
+                    ? () async {
+                        await Engine.call('openDefaultApps');
+                        await m.refreshState();
+                      }
                     : () async {
                         await Engine.call('requestDefaultSms');
                         await m.refreshState();
@@ -342,7 +346,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _permRow(context, m, 'notifications', 'Notifications', AppIcons.bell),
               _permRow(context, m, 'contacts', 'Contacts', AppIcons.user),
               _permRow(context, m, 'phone', 'SIM access', AppIcons.sim),
-              _Row(icon: AppIcons.info, title: 'Version', value: '${st['version'] ?? ''} · Flutter UI'),
+              _Row(
+                icon: AppIcons.info,
+                title: 'Version',
+                value: '${st['version'] ?? ''} · Tap to check for updates',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UpdateScreen())),
+              ),
               _Row(
                 icon: AppIcons.info,
                 title: 'Open-source licences',
@@ -366,11 +375,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return _Row(
       icon: icon,
       title: title,
-      value: ok ? 'Allowed' : 'Not allowed — tap to change',
+      value: ok ? 'Allowed · Tap to change in Android settings' : 'Not allowed — tap to change',
       warn: !ok,
       onTap: () async {
-        final granted = await Engine.call<bool>('requestPermission', {'name': name}) ?? false;
-        if (!granted) await Engine.call('openAppSettings');
+        if (ok) {
+          // Already allowed: asking again does nothing, so open where it can be changed.
+          await Engine.call(name == 'notifications' ? 'openNotificationSettings' : 'openAppSettings');
+        } else {
+          final granted = await Engine.call<bool>('requestPermission', {'name': name}) ?? false;
+          if (!granted) await Engine.call('openAppSettings');
+        }
         m.refreshState();
       },
     );

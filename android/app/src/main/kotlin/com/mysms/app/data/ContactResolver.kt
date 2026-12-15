@@ -66,6 +66,18 @@ class ContactResolver(private val context: Context) {
 
     fun isContact(address: String): Boolean = nameFor(address) != null
 
+    /** The contact's photo thumbnail for a phone number, or null (no permission, no contact or no photo). */
+    fun photoFor(address: String): android.graphics.Bitmap? {
+        if (address.isBlank() || Senders.isBusiness(address) || !hasPermission()) return null
+        return runCatching {
+            val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address))
+            val photo = context.contentResolver.query(
+                uri, arrayOf(ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI), null, null, null,
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return null
+            context.contentResolver.openInputStream(Uri.parse(photo))?.use { android.graphics.BitmapFactory.decodeStream(it) }
+        }.getOrNull()
+    }
+
     fun allPhones(): List<ContactPhone> {
         if (!hasPermission()) return emptyList()
         val out = LinkedHashMap<String, ContactPhone>()

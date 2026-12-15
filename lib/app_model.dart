@@ -139,6 +139,19 @@ class AppModel extends ChangeNotifier {
   bool get wallpaperColors => settings['colorSource'] == 'WALLPAPER';
   int? get wallpaperSeed => state['wallpaperSeed'] as int?;
 
+  /// Android's colour roles for "light" and "dark" (see AppTheme.wallpaperScheme).
+  Map<String, Object?> systemColors(String mode) =>
+      Map<String, Object?>.from(((state['systemColors'] as Map?)?[mode] as Map?) ?? const {});
+
+  /// Samsung's Colour palette is off, so Android's colours aren't from the wallpaper.
+  bool get paletteOff => state['paletteOff'] == true;
+
+  /// The wallpaper's own main colour, read directly.
+  int? get wallpaperColor => state['wallpaperColor'] as int?;
+
+  /// Android's Colour contrast setting: 0 standard, 0.5 medium, 1 high.
+  double get contrast => (state['contrast'] as num?)?.toDouble() ?? 0;
+
   List<InboxChip> get chipOrder {
     final names = (settings['chipOrder'] as List?)?.cast<String>();
     if (names == null || names.isEmpty) return InboxChip.values;

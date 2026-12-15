@@ -33,19 +33,32 @@ class Notifier(
     private val categorize: (address: String, body: String) -> Category,
 ) {
     private val manager = NotificationManagerCompat.from(context)
+    private val conversations = ConversationShortcuts(context, contacts)
 
     fun createChannels() {
         val nm = context.getSystemService(NotificationManager::class.java)
+        // Descriptions show under each category in Android's notification settings.
+        fun channel(id: String, name: String, importance: Int, description: String) =
+            NotificationChannel(id, name, importance).apply { this.description = description }
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CH_PERSONAL, "Personal", NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(CH_TRANSACTIONS, "Transactions", NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(CH_OTP, "OTP", NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(CH_BILLS, "Bill reminders", NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(CH_UPDATES, "Updates", NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(CH_OFFERS, "Offers", NotificationManager.IMPORTANCE_LOW),
-                NotificationChannel(CH_SPAM, "Spam", NotificationManager.IMPORTANCE_LOW),
-                NotificationChannel(CH_FAILED, "Failed to send", NotificationManager.IMPORTANCE_HIGH),
+                channel(CH_PERSONAL, "Personal", NotificationManager.IMPORTANCE_HIGH, "Messages from people"),
+                channel(
+                    CH_TRANSACTIONS, "Transactions", NotificationManager.IMPORTANCE_HIGH,
+                    "Payments, debits, credits and bill messages from banks and merchants",
+                ),
+                channel(CH_OTP, "OTP", NotificationManager.IMPORTANCE_HIGH, "One-time passwords, with a Copy button"),
+                channel(CH_BILLS, "Bill reminders", NotificationManager.IMPORTANCE_HIGH, "Reminders before a bill is due"),
+                channel(
+                    CH_UPDATES, "Updates", NotificationManager.IMPORTANCE_DEFAULT,
+                    "Deliveries, bookings, account and service alerts",
+                ),
+                channel(CH_OFFERS, "Offers", NotificationManager.IMPORTANCE_LOW, "Promotions and marketing messages"),
+                channel(CH_SPAM, "Spam", NotificationManager.IMPORTANCE_LOW, "Messages that look like spam or scams"),
+                channel(
+                    CH_FAILED, "Failed to send", NotificationManager.IMPORTANCE_HIGH,
+                    "When a message you sent didn't go through",
+                ),
             )
         )
     }
@@ -60,10 +73,12 @@ class Notifier(
     }
 
     /**
-     * Conversation notification: only the newest unread message (each new one replaces it), with
-     * "+N more" when earlier messages in the thread are still unread. OTPs have their own.
+     * Chat notification. From people: the last few unread messages (up to [SHOWN_FROM_PEOPLE]),
+     * as an Android conversation with the sender's picture. From businesses (banks, shops): only
+     * the newest, each new one replacing it. "+N more" counts unread messages not shown. OTPs
+     * have their own notification.
      */
-    fun notifyThread(threadId: Long) {
+    fun notifyThread(threadId: Long, silent: Boolean = false) {
         val messages = repo.unreadIncoming(threadId, limit = 100)
             .filter { categorize(it.address, it.body) != Category.OTP }
         if (messages.isEmpty()) {
@@ -73,11 +88,15 @@ class Notifier(
         val last = messages.last()
         val address = last.address
         val name = contacts.displayName(address)
-        val sender = Person.Builder().setName(name).setKey(address).build()
+        val sender = conversations.person(address, name)
+        val business = Senders.isBusiness(address)
+        val shown = messages.takeLast(if (business) 1 else SHOWN_FROM_PEOPLE)
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName("You").build())
-            .addMessage(last.body, last.date, sender)
-        val earlier = messages.size - 1
+        for (m in shown) style.addMessage(m.body, m.date, sender)
+        val earlier = messages.size - shown.size
         val category = categorize(address, last.body)
+        // People chats become Android conversations (Conversations section, priority, per-chat settings).
+        val shortcut = conversations.publish(threadId, address, sender)
 
         val builder = NotificationCompat.Builder(context, channelFor(category))
             .setSmallIcon(R.drawable.ic_notification)
@@ -91,6 +110,14 @@ class Notifier(
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setGroup(GROUP_MESSAGES)
             .setContentIntent(openThreadIntent(threadId))
+            // A refresh after an action (e.g. Delete) updates quietly; new messages alert.
+            .setSilent(silent)
+            .apply {
+                if (shortcut != null) {
+                    setShortcutId(shortcut)
+                    setLocusId(androidx.core.content.LocusIdCompat(shortcut))
+                }
+            }
             // Left to right: Delete, Mark read, Reply (the main action sits nearest the thumb).
             .addAction(deleteMessageAction(last))
             .addAction(markReadAction(threadId))
@@ -287,5 +314,8 @@ class Notifier(
 
         /** SPEC.md §8.2 [Assumption]: dismiss after 15 min when the SMS states no validity. */
         const val DEFAULT_OTP_MINUTES = 15
+
+        /** Unread messages from a person shown in one notification; older ones count in "+N more". */
+        private const val SHOWN_FROM_PEOPLE = 5
     }
 }
