@@ -28,7 +28,7 @@ the original Kotlin app) and the Expenses app. Each one can be changed. Tell me 
 14. App lock uses the system fingerprint, face or screen-lock prompt from Kotlin (same rule as before: locks on open and after 1 minute in the background), shown as an overlay above every screen.
 
 ## Design (from Expenses)
-15. Colours, font (ExpenzaSans = Google Sans Flex, with its OFL licence), spacing (12/16/24), radii (cards 24, items 16, buttons 12, sheets 28), bordered flat cards, filled inputs with a 2 px blue focus border, floating snackbars: all taken from `app_design.dart`, `app_theme.dart` and `app_text_styles.dart`.
+15. Colours, font (originally ExpenzaSans = Google Sans Flex; now Inter 4.1, OFL), spacing (12/16/24), radii (cards 24, items 16, buttons 12, sheets 28), bordered flat cards, filled inputs with a 2 px blue focus border, floating snackbars: all taken from `app_design.dart`, `app_theme.dart` and `app_text_styles.dart`.
 16. Icons are Heroicons outline (1.5 stroke) like Expenses. The Material icon set is not used.
 17. The "Colors" setting reads **"App theme (Expenza blue)"** and **"Wallpaper (Material You)"**.
 18. Bottom tabs stay **Messages · Bills · Settings**, as in the Compose app.

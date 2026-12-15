@@ -106,12 +106,12 @@ class Notifier(
      */
     fun notifyOtp(message: Message, otp: OtpInfo) {
         val sender = contacts.displayName(message.address)
-        // Row 2: "₹1,249 to Amazon", the amount in medium weight; falls back to the card,
+        // Row 2: "₹1,249 from Amazon", the amount in medium weight; falls back to the card,
         // then a safety line.
         val details: CharSequence = when {
             otp.amount != null -> android.text.SpannableStringBuilder().apply {
                 append(otp.amount, android.text.style.TypefaceSpan("sans-serif-medium"), 0)
-                otp.merchant?.let { append(" to $it") }
+                otp.merchant?.let { append(" from $it") }
             }
             otp.merchant != null -> "For ${otp.merchant}"
             otp.card != null -> otp.card
@@ -123,7 +123,10 @@ class Notifier(
             ?.let { s -> s.name.ifBlank { s.label } }
         val info = listOfNotNull(sender, time, sim).joinToString(" · ")
         val timeoutMs = (otp.validityMinutes ?: DEFAULT_OTP_MINUTES) * 60_000L
-        val body = otpView(otp, details, info)
+        // Collapsed and heads-up: two rows (code; amount from merchant), which fit the collapsed
+        // height. Expanded: all three rows, adding sender, time and SIM.
+        val body = otpView(otp, details, info, expanded = false)
+        val full = otpView(otp, details, info, expanded = true)
 
         val id = otpNotificationId(message.id)
         val builder = NotificationCompat.Builder(context, CH_OTP)
@@ -136,6 +139,7 @@ class Notifier(
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(body)
             .setCustomHeadsUpContentView(body)
+            .setCustomBigContentView(full)
             // Header (when expanded): a live countdown to expiry. With a time in the header,
             // Samsung shows it instead of the app name; the send time is already in row 3.
             .setWhen(message.date + timeoutMs)
@@ -165,8 +169,9 @@ class Notifier(
         post(id, builder.build())
     }
 
-    private fun otpView(otp: OtpInfo, details: CharSequence, info: String) =
+    private fun otpView(otp: OtpInfo, details: CharSequence, info: String, expanded: Boolean) =
         RemoteViews(context.packageName, R.layout.notification_otp).apply {
+            setViewVisibility(R.id.otp_info, if (expanded) android.view.View.VISIBLE else android.view.View.GONE)
             setTextViewText(R.id.otp_code, otp.displayCode)
             setContentDescription(R.id.otp_code, "OTP ${otp.code.toCharArray().joinToString(" ")}")
             setTextViewText(R.id.otp_details, details)

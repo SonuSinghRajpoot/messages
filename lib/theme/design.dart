@@ -60,7 +60,7 @@ class AppDesign {
   static const Color warning = Color(0xFFB45309);
   static const Color warningDark = Color(0xFFFBBF24);
 
-  static const String font = 'ExpenzaSans';
+  static const String font = 'Inter';
 }
 
 /// Text and border colours for the current theme: the Expenza values, or ones taken from the

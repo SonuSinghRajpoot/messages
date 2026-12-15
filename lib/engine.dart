@@ -421,13 +421,20 @@ class Fmt {
 /// A chip the user made: a saved filter over senders and/or keywords. A conversation shows in it
 /// and also stays in its usual category; spam is never shown in it.
 class CustomChip {
-  CustomChip({required this.id, required this.name, this.senders = const [], this.keywords = const []});
+  CustomChip({
+    required this.id,
+    required this.name,
+    this.senders = const [],
+    this.keywords = const [],
+    this.excluded = const [],
+  });
 
   CustomChip.fromJson(Map<String, Object?> m)
     : id = m['id'] as String,
       name = m['name'] as String? ?? '',
       senders = ((m['senders'] as List?) ?? const []).cast<String>(),
-      keywords = ((m['keywords'] as List?) ?? const []).cast<String>();
+      keywords = ((m['keywords'] as List?) ?? const []).cast<String>(),
+      excluded = [for (final e in (m['excluded'] as List?) ?? const []) (e as num).toInt()];
 
   final String id, name;
 
@@ -437,10 +444,22 @@ class CustomChip {
   /// Words or phrases found in any message of a conversation, or in its sender's name.
   final List<String> keywords;
 
+  /// Messages the user removed from this chip (matched by mistake), by message id.
+  final List<int> excluded;
+
+  CustomChip copyWith({List<int>? excluded}) =>
+      CustomChip(id: id, name: name, senders: senders, keywords: keywords, excluded: excluded ?? this.excluded);
+
   /// Key used in [ChipPrefs.order], [ChipPrefs.hidden] and [ChipPrefs.defaultChip].
   String get key => 'c:$id';
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'senders': senders, 'keywords': keywords};
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'senders': senders,
+    'keywords': keywords,
+    if (excluded.isNotEmpty) 'excluded': excluded,
+  };
 }
 
 /// The inbox chip row: order, hidden chips, the chip the inbox opens on, and the user's chips.

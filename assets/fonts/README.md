@@ -1,6 +1,5 @@
 # Fonts
 
-`ExpenzaSans-*.ttf` is a renamed build of Google Sans (Copyright 2015 Google LLC), licensed under
-the SIL Open Font License, Version 1.1: https://openfontlicense.org
-
-The licence notice is also embedded in each font file. "Google Sans" is a trademark of Google.
+`Inter-*.ttf` is Inter 4.1 by Rasmus Andersson (https://rsms.me/inter), from the official release at
+https://github.com/rsms/inter/releases/tag/v4.1. Licensed under the SIL Open Font License, Version 1.1;
+see `Inter-LICENSE.txt`.

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'design.dart';
 
-/// Expenses theme (explicit colour schemes, ExpenzaSans, flat bordered cards), with an optional
+/// Expenses theme (explicit colour schemes, Inter, flat bordered cards), with an optional
 /// wallpaper seed for Material You colours.
 class AppTheme {
   AppTheme._();
@@ -105,8 +105,14 @@ class AppTheme {
           );
     final border = tokens.border;
     final base = ThemeData(useMaterial3: true, colorScheme: s, fontFamily: AppDesign.font);
-    TextStyle t(double size, FontWeight w, [Color? c]) =>
-        TextStyle(fontFamily: AppDesign.font, fontSize: size, fontWeight: w, color: c ?? s.onSurface);
+    // Inter: slightly tighter tracking from 20 sp up, as its designer recommends for large sizes.
+    TextStyle t(double size, FontWeight w, [Color? c]) => TextStyle(
+      fontFamily: AppDesign.font,
+      fontSize: size,
+      fontWeight: w,
+      letterSpacing: size >= 20 ? size * -0.02 : 0,
+      color: c ?? s.onSurface,
+    );
     final textTheme = base.textTheme.copyWith(
       displaySmall: t(32, FontWeight.w700),
       headlineLarge: t(28, FontWeight.w700),
@@ -115,12 +121,12 @@ class AppTheme {
       titleLarge: t(20, FontWeight.w600),
       titleMedium: t(16, FontWeight.w600),
       titleSmall: t(14, FontWeight.w600),
-      bodyLarge: t(16, FontWeight.w500),
-      bodyMedium: t(14, FontWeight.w500),
-      bodySmall: t(12, FontWeight.w500, s.onSurfaceVariant),
-      labelLarge: t(14, FontWeight.w600),
-      labelMedium: t(12, FontWeight.w600),
-      labelSmall: t(11, FontWeight.w600),
+      bodyLarge: t(16, FontWeight.w400),
+      bodyMedium: t(14, FontWeight.w400),
+      bodySmall: t(12, FontWeight.w400, s.onSurfaceVariant),
+      labelLarge: t(14, FontWeight.w500),
+      labelMedium: t(12, FontWeight.w500),
+      labelSmall: t(11, FontWeight.w500),
     );
     return base.copyWith(
       extensions: [tokens],

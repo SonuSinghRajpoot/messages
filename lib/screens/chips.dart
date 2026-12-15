@@ -81,8 +81,8 @@ class ChipsScreen extends StatelessWidget {
               Text(
                 full
                     ? 'You have ${ChipPrefs.maxCustom} chips of your own, the most allowed. Delete one to add another.'
-                    : 'Your own chip collects conversations from senders you pick or with words you choose, '
-                          'for example "Work" or "Stocks". They also stay in their usual chip. Up to ${ChipPrefs.maxCustom}.',
+                    : 'Your own chip collects messages with words you choose, from any sender, like '
+                          '"lounge". You can also add senders. They also stay in their usual chip. Up to ${ChipPrefs.maxCustom}.',
                 style: secondary,
               ),
             ],
@@ -261,7 +261,11 @@ class _ChipEditorState extends State<_ChipEditor> {
   late final List<String> _keywords = [...?widget.chip?.keywords, ?widget.keyword?.trim()];
   int? _matches;
 
-  bool get _valid => _name.text.trim().isNotEmpty && (_senders.isNotEmpty || _keywords.isNotEmpty);
+  /// A word typed in the box but not yet added with + still counts (it is added on Save).
+  String get _pending => _word.text.trim().length >= 2 ? _word.text.trim() : '';
+
+  bool get _valid =>
+      _name.text.trim().isNotEmpty && (_senders.isNotEmpty || _keywords.isNotEmpty || _pending.isNotEmpty);
 
   @override
   void initState() {
@@ -278,6 +282,19 @@ class _ChipEditorState extends State<_ChipEditor> {
 
   /// How many conversations the rules match now, so the user sees what they'll get.
   Future<void> _count() async {
+    // With words, the chip lists messages, so count those.
+    if (_keywords.isNotEmpty) {
+      try {
+        final r = await Engine.call<List<Object?>>('chipMessages', {
+          'keywords': _keywords,
+          'senders': _senders,
+          'exclude': widget.chip?.excluded ?? const <int>[],
+          'limit': 1000,
+        });
+        if (mounted) setState(() => _matches = r?.length ?? 0);
+      } catch (_) {}
+      return;
+    }
     final all = AppScope.read(context).conversations ?? const <Conversation>[];
     final senders = {for (final s in _senders) s.toLowerCase()};
     var threads = <int>{};
@@ -326,6 +343,7 @@ class _ChipEditorState extends State<_ChipEditor> {
   }
 
   Future<void> _save() async {
+    if (_pending.isNotEmpty && !_keywords.contains(_pending)) _keywords.add(_pending);
     final m = AppScope.read(context);
     final p = m.chipPrefs;
     final c = CustomChip(
@@ -333,6 +351,7 @@ class _ChipEditorState extends State<_ChipEditor> {
       name: _name.text.trim(),
       senders: _senders,
       keywords: _keywords,
+      excluded: widget.chip?.excluded ?? const [],
     );
     final exists = widget.chip != null;
     await m.setChipPrefs(
@@ -364,32 +383,10 @@ class _ChipEditorState extends State<_ChipEditor> {
                 autofocus: widget.chip == null,
                 maxLength: 20,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Name (e.g. Work, Stocks)'),
+                decoration: const InputDecoration(labelText: 'Name (e.g. Lounge, Stocks)'),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 8),
-              Text('Senders', style: context.text.labelLarge?.copyWith(color: context.textSecondary)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final s in _senders)
-                    InputChip(
-                      label: Text(names[s]?.isNotEmpty == true ? names[s]! : s),
-                      onDeleted: () {
-                        setState(() => _senders.remove(s));
-                        _count();
-                      },
-                    ),
-                  ActionChip(
-                    avatar: HeroIcon(AppIcons.plus, size: 16),
-                    label: Text(_senders.isEmpty ? 'Pick senders' : 'Change'),
-                    onPressed: _pickSenders,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
               Text('Words in the message', style: context.text.labelLarge?.copyWith(color: context.textSecondary)),
               const SizedBox(height: 6),
               if (_keywords.isNotEmpty) ...[
@@ -413,16 +410,43 @@ class _ChipEditorState extends State<_ChipEditor> {
                 controller: _word,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  hintText: 'Add a word or phrase',
+                  hintText: 'e.g. lounge, dividend',
                   suffixIcon: IconButton(tooltip: 'Add', icon: HeroIcon(AppIcons.plus, size: 20), onPressed: _addWord),
                 ),
+                onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _addWord(),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'From these senders (optional)',
+                style: context.text.labelLarge?.copyWith(color: context.textSecondary),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final s in _senders)
+                    InputChip(
+                      label: Text(names[s]?.isNotEmpty == true ? names[s]! : s),
+                      onDeleted: () {
+                        setState(() => _senders.remove(s));
+                        _count();
+                      },
+                    ),
+                  ActionChip(
+                    avatar: HeroIcon(AppIcons.plus, size: 16),
+                    label: Text(_senders.isEmpty ? 'Pick senders' : 'Change'),
+                    onPressed: _pickSenders,
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               Text(
                 _matches == null
-                    ? 'A conversation shows here if it is from one of the senders or any of its messages has one of the words.'
-                    : '$_matches ${_matches == 1 ? 'conversation matches' : 'conversations match'} now. '
+                    ? 'Shows each message with any of these words, from any sender. Add senders only to include '
+                          'everything they send.'
+                    : '${_matches! >= 1000 ? '1000+' : _matches} ${_keywords.isNotEmpty ? (_matches == 1 ? 'message matches' : 'messages match') : (_matches == 1 ? 'conversation matches' : 'conversations match')} now. '
                           'They also stay in their usual chip. Spam never shows here.',
                 style: secondary,
               ),

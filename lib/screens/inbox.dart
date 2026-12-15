@@ -12,6 +12,7 @@ import '../theme/icons.dart';
 import '../theme/motion.dart';
 import '../widgets/common.dart';
 import 'chat.dart';
+import 'chip_messages.dart';
 import 'home.dart';
 import 'new_chat.dart';
 import 'recycle_bin.dart';
@@ -187,6 +188,8 @@ class _InboxScreenState extends State<InboxScreen> {
     // A hidden chip opened from the ⋮ menu (Spam) shows in the row while it is selected.
     final chips = [...prefs.visible, if (!prefs.visible.contains(key)) key];
     final list = all == null ? null : m.inChipKey(all, key);
+    // A custom chip with words lists the matching messages, not their conversations.
+    final wordChip = prefs.customOf(key)?.keywords.isNotEmpty == true ? prefs.customOf(key) : null;
     final spamCount = all == null ? 0 : AppModel.inChip(all, InboxChip.SPAM).length;
     if (all != null && all.isNotEmpty && !_firstRowsLogged) {
       _firstRowsLogged = true;
@@ -345,7 +348,12 @@ class _InboxScreenState extends State<InboxScreen> {
                         },
                       ),
                     ),
-                  if (_chip == InboxChip.TRANSACTIONS && m.txnList)
+                  if (wordChip != null)
+                    SliverFadeIn(
+                      key: ValueKey('chip-msgs-$key'),
+                      sliver: SliverToBoxAdapter(child: ChipMessages(chip: wordChip)),
+                    )
+                  else if (_chip == InboxChip.TRANSACTIONS && m.txnList)
                     const SliverFadeIn(
                       key: ValueKey('txn-list'),
                       sliver: SliverToBoxAdapter(child: TransactionList()),
@@ -778,7 +786,7 @@ class _ConversationRow extends StatelessWidget {
           onTap: onTap,
           onLongPress: onLongPress,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -791,15 +799,15 @@ class _ConversationRow extends StatelessWidget {
                     child: selected
                         ? Container(
                             key: const ValueKey('check'),
-                            width: 48,
-                            height: 48,
+                            width: 44,
+                            height: 44,
                             decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
                             alignment: Alignment.center,
                             child: HeroIcon(AppIcons.check, size: 22, color: context.colors.onPrimary),
                           )
                         : KeyedSubtree(
                             key: const ValueKey('avatar'),
-                            child: Avatar(name: c.name, address: c.address, business: c.business),
+                            child: Avatar(name: c.name, address: c.address, business: c.business, size: 44),
                           ),
                   ),
                 ),
@@ -833,7 +841,7 @@ class _ConversationRow extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 5),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -845,7 +853,7 @@ class _ConversationRow extends StatelessWidget {
                               style: context.text.bodyMedium?.copyWith(
                                 color: bold ? context.colors.onSurface : context.textSecondary,
                                 fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-                                height: 1.35,
+                                height: 1.42,
                               ),
                             ),
                           ),

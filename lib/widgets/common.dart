@@ -36,7 +36,9 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final key = (address.isEmpty ? name : address).hashCode.abs();
+    if (business) return _businessTile(context);
+    // Colour follows the person (their name), so one contact keeps one colour across numbers.
+    final key = (name.trim().isNotEmpty ? name.trim().toLowerCase() : address).hashCode.abs();
     final (bg, fg) = (context.isDark ? _paletteDark : _palette)[key % _palette.length];
     final words = name
         .trim()
@@ -49,9 +51,7 @@ class Avatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-      child: business
-          ? HeroIcon(AppIcons.building, size: size * 0.46, color: fg)
-          : initials.isEmpty
+      child: initials.isEmpty
           ? HeroIcon(AppIcons.user, size: size * 0.5, color: fg)
           : Text(
               initials,
@@ -59,6 +59,33 @@ class Avatar extends StatelessWidget {
                 fontFamily: AppDesign.font,
                 fontSize: size * 0.36,
                 fontWeight: FontWeight.w700,
+                color: fg,
+              ),
+            ),
+    );
+  }
+
+  /// Businesses: one quiet neutral tile (rounded square, so they read apart from people) with the
+  /// brand's first letter. No colour, so the sender name and message carry the row.
+  Widget _businessTile(BuildContext context) {
+    final letter = RegExp(r'[A-Za-z0-9]').firstMatch(name.trim())?.group(0)?.toUpperCase();
+    final fg = context.textSecondary;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: context.colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: letter == null
+          ? HeroIcon(AppIcons.building, size: size * 0.44, color: fg)
+          : Text(
+              letter,
+              style: TextStyle(
+                fontFamily: AppDesign.font,
+                fontSize: size * 0.4,
+                fontWeight: FontWeight.w600,
                 color: fg,
               ),
             ),
@@ -350,8 +377,9 @@ class Highlighted extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = style ?? DefaultTextStyle.of(context).style;
     final cleaned = terms.map((t) => t.trim()).where((t) => t.length >= 2).toList();
-    if (cleaned.isEmpty)
+    if (cleaned.isEmpty) {
       return Text(text, style: base, maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis);
+    }
     final re = RegExp(cleaned.map(RegExp.escape).join('|'), caseSensitive: false);
     var src = text;
     // Show the first match even when it is deep in a long message.

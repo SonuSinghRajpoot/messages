@@ -53,4 +53,4 @@ flutter build apk --release --target-platform android-arm64
 - `lib/theme/`: Expenses tokens (`design.dart`), theme, Heroicons, motion
 - `lib/screens/`: onboarding, home tabs, inbox, chat, new chat, bills, search, settings, recycle bin, lock
 - `android/.../bridge/`: the Kotlin side of the bridge, biometric prompt
-- `assets/fonts/`: ExpenzaSans (Google Sans Flex) with its OFL licence
+- `assets/fonts/`: Inter 4.1 with its OFL licence (originally ExpenzaSans)

@@ -19,6 +19,14 @@ void main() {
     expect(back.labelOf('c:x'), 'Work');
   });
 
+  test('messages removed from a chip are remembered', () {
+    final c = CustomChip(id: 'x', name: 'Lounge', keywords: ['lounge']).copyWith(excluded: [42, 7]);
+    final p = ChipPrefs.fromJson(null, InboxChip.values).copyWith(custom: [c]);
+    final back = ChipPrefs.fromJson(p.toJson(), InboxChip.values).custom.single;
+    expect(back.excluded, [42, 7]);
+    expect(back.keywords, ['lounge']);
+  });
+
   test('hiding the default chip, or Spam as default, falls back to All', () {
     final p = ChipPrefs.fromJson(null, InboxChip.values).copyWith(defaultChip: 'OTP');
     expect(p.copyWith(hidden: {...p.hidden, 'OTP'}).defaultChip, 'ALL');

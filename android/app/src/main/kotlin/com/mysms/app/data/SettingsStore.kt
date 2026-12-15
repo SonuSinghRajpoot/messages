@@ -49,6 +49,13 @@ class SettingsStore(private val context: Context) {
     /** How the paid bills list is grouped: "MONTH" or "CARD". */
     val paidView: String get() = prefs.getString(KEY_PAID_VIEW, "MONTH") ?: "MONTH"
 
+    /** How a custom chip's matching messages are grouped: "MONTH" or "SENDER". */
+    val chipView: String get() = prefs.getString(KEY_CHIP_VIEW, "MONTH") ?: "MONTH"
+
+    fun setChipView(view: String) {
+        if (view == "MONTH" || view == "SENDER") prefs.edit { putString(KEY_CHIP_VIEW, view) }
+    }
+
     /** Inside the Transactions chip: "CHATS" (conversations) or "LIST" (every transaction). */
     val txnView: String get() = prefs.getString(KEY_TXN_VIEW, "CHATS") ?: "CHATS"
 
@@ -347,6 +354,7 @@ class SettingsStore(private val context: Context) {
         const val KEY_COLORS = "color_source"
         const val KEY_FONT_STEP = "font_step"
         const val KEY_PAID_VIEW = "paid_view"
+        const val KEY_CHIP_VIEW = "chip_view"
         const val KEY_TXN_VIEW = "txn_view"
         const val KEY_ONBOARDING = "onboarding_done"
         const val KEY_PINNED = "pinned_threads"

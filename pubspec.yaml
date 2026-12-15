@@ -1,7 +1,7 @@
 name: mysms
 description: "MySMS — SMS for transactions, OTPs and bills. Flutter UI over the MySMS Kotlin engine."
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: ^3.13.0
@@ -21,13 +21,13 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: ExpenzaSans
+    - family: Inter
       fonts:
-        - asset: assets/fonts/ExpenzaSans-Regular.ttf
+        - asset: assets/fonts/Inter-Regular.ttf
           weight: 400
-        - asset: assets/fonts/ExpenzaSans-Medium.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
           weight: 500
-        - asset: assets/fonts/ExpenzaSans-SemiBold.ttf
+        - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/ExpenzaSans-Bold.ttf
+        - asset: assets/fonts/Inter-Bold.ttf
           weight: 700

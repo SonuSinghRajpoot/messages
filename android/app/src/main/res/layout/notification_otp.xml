@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- OTP notification body, three rows by importance: the code (to use); amount and merchant
+<!-- OTP notification body (collapsed: rows 1-2; expanded: all three), rows by importance: the code (to use); amount and merchant
      (to check it is the payment you are making), full contrast; sender, time and SIM (context),
      smaller and at 70% opacity (works on light and dark notification backgrounds).
      Colours come from the notification text styles, so it follows light and dark mode. -->

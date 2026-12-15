@@ -341,6 +341,8 @@ class Bridge(private val activity: Activity, private val c: AppContainer, messen
         "chipThreads" -> if (activity.canReadSms()) {
             c.search.threadsMatching(call.argument<List<String>>("keywords").orEmpty()).toList()
         } else emptyList<Long>()
+        // A custom chip's matching messages (not conversations), newest first, spam left out.
+        "chipMessages" -> if (activity.canReadSms()) chipMessages(call) else emptyList<Any>()
         "accountSave" -> {
             c.bills.saveAccount(
                 call.argument<String>("key")!!,
@@ -410,6 +412,7 @@ class Bridge(private val activity: Activity, private val c: AppContainer, messen
             "colorSource" to s.colorSource.value.name,
             "fontStep" to s.fontStep.value,
             "paidView" to s.paidView,
+            "chipView" to s.chipView,
             "txnView" to s.txnView,
             "onboardingDone" to s.onboardingDone.value,
             "chipOrder" to s.chipOrder.value.map { it.name },
@@ -440,6 +443,7 @@ class Bridge(private val activity: Activity, private val c: AppContainer, messen
             "colorSource" -> s.setColorSource(ColorSource.valueOf(v as String))
             "fontStep" -> s.setFontStep((v as Number).toInt())
             "paidView" -> s.setPaidView(v as String)
+            "chipView" -> s.setChipView(v as String)
             "txnView" -> s.setTxnView(v as String)
             "onboardingDone" -> s.setOnboardingDone()
             "chipOrder" -> s.setChipOrder((v as List<String>).map { InboxChip.valueOf(it) })
@@ -610,6 +614,25 @@ class Bridge(private val activity: Activity, private val c: AppContainer, messen
     }
 
     // ---------- search (SPEC.md §12) ----------
+
+    private fun chipMessages(call: MethodCall): List<Map<String, Any?>> {
+        val names = HashMap<String, String>()
+        val exclude = (call.argument<List<Number>>("exclude") ?: emptyList()).map { it.toLong() }.toHashSet()
+        val hits = c.search.messagesMatching(
+            call.argument<List<String>>("keywords").orEmpty(),
+            call.argument<List<String>>("senders").orEmpty(),
+            limit = (call.argument<Number>("limit"))?.toInt() ?: 300,
+        ) { h -> h.id !in exclude && c.categorize(Message(h.id, h.threadId, h.address, h.body, h.date, h.type, true, -1, h.subId)) != Category.SPAM }
+        return hits.map { h ->
+            mapOf(
+                "id" to h.id, "threadId" to h.threadId, "address" to h.address, "body" to h.body, "date" to h.date,
+                "name" to names.getOrPut(h.address) { c.contacts.displayName(h.address) },
+                "business" to Senders.isBusiness(h.address),
+                // The card or account the message is about ("4821"), for grouping by card.
+                "card" to com.mysms.app.bills.BillParser.maskedDigits(h.body).lastOrNull { it.length >= 4 }?.takeLast(4),
+            )
+        }
+    }
 
     private fun search(call: MethodCall): Map<String, Any?> {
         val text = call.argument<String>("text").orEmpty().trim().let { if (it.length >= 2) it else "" }

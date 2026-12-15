@@ -155,6 +155,39 @@ class SearchIndex(context: Context, private val sms: SmsRepository, private val 
         return out
     }
 
+    /**
+     * Messages for a custom chip, newest first: any containing one of [keywords] (word or phrase),
+     * plus everything from [senders]. [accept] filters while scanning (spam is left out by the caller).
+     */
+    fun messagesMatching(keywords: List<String>, senders: List<String>, limit: Int, accept: (SearchHit) -> Boolean): List<SearchHit> {
+        val db = runCatching { helper.readableDatabase }.getOrNull() ?: return emptyList()
+        val words = keywords.map { it.replace("\"", " ").trim() }.filter { it.length >= 2 }.distinct()
+        val addrs = senders.map { it.lowercase() }.distinct()
+        if (words.isEmpty() && addrs.isEmpty()) return emptyList()
+        val where = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (words.isNotEmpty()) {
+            where += "m.id IN (SELECT rowid FROM fts WHERE fts MATCH ?)"
+            args += words.joinToString(" OR ") { "\"$it\"" }
+        }
+        if (addrs.isNotEmpty()) {
+            where += "lower(m.address) IN (${addrs.joinToString(",") { "?" }})"
+            args += addrs
+        }
+        val sql = "SELECT m.id, m.thread_id, m.address, fts.body, m.date, m.type, m.sub_id " +
+            "FROM meta m JOIN fts ON fts.rowid = m.id WHERE ${where.joinToString(" OR ")} ORDER BY m.date DESC"
+        return runCatching {
+            db.rawQuery(sql, args.toTypedArray()).use { c ->
+                val out = ArrayList<SearchHit>()
+                while (out.size < limit && c.moveToNext()) {
+                    val h = SearchHit(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), c.getString(3).orEmpty(), c.getLong(4), c.getInt(5), c.getInt(6))
+                    if (accept(h)) out += h
+                }
+                out
+            }
+        }.getOrDefault(emptyList())
+    }
+
     fun search(q: SearchQuery, accept: ((SearchHit) -> Boolean)? = null): List<SearchHit> {
         val db = helper.readableDatabase
         val where = mutableListOf<String>()
