@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import 'bills.dart';
 import 'chat.dart';
 import 'chips.dart';
+import '../widgets/expressive.dart';
 
 /// Search (SPEC §12): messages, contacts, senders, bills and amounts, with filters at the bottom.
 class SearchScreen extends StatefulWidget {
@@ -243,6 +244,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final r = _results;
     final terms = _q.text.trim().split(RegExp(r'\s+'));
     return Scaffold(
+      backgroundColor: context.groupedPage,
       body: SafeArea(
         child: Column(
           children: [
@@ -304,7 +306,10 @@ class _SearchScreenState extends State<SearchScreen> {
             AnimatedOpacity(
               opacity: _loading ? 1 : 0,
               duration: Motion.fast,
-              child: const LinearProgressIndicator(minHeight: 2),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppDesign.screenH),
+                child: WavyProgress(thickness: 3),
+              ),
             ),
             Expanded(
               child: r == null
@@ -439,17 +444,21 @@ class _Recent extends StatelessWidget {
           'Recent searches',
           trailing: TextButton(onPressed: () => Engine.call('clearRecentSearches'), child: const Text('Clear')),
         ),
-        for (final q in recent)
-          ListTile(
-            leading: HeroIcon(AppIcons.clock, size: 20),
-            title: Text(q),
-            trailing: IconButton(
-              tooltip: 'Remove',
-              icon: HeroIcon(AppIcons.close, size: 18),
-              onPressed: () => Engine.call('removeRecentSearch', {'q': q}),
-            ),
-            onTap: () => onTap(q),
-          ),
+        GroupedList(
+          children: [
+            for (final q in recent)
+              ListTile(
+                leading: HeroIcon(AppIcons.clock, size: 20),
+                title: Text(q),
+                trailing: IconButton(
+                  tooltip: 'Remove',
+                  icon: HeroIcon(AppIcons.close, size: 18),
+                  onPressed: () => Engine.call('removeRecentSearch', {'q': q}),
+                ),
+                onTap: () => onTap(q),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -502,32 +511,49 @@ class _Results extends StatelessWidget {
       children: [
         if (contacts.isNotEmpty) ...[
           const SectionLabel('Contacts'),
-          for (final c in contacts)
-            ListTile(
-              leading: Avatar(name: c['name'] as String, address: c['number'] as String, size: 40),
-              title: Highlighted(c['name'] as String, terms: terms, maxLines: 1),
-              subtitle: Text(c['number'] as String),
-              onTap: () {
-                onRemember();
-                Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(address: c['number'] as String)));
-              },
-            ),
+          GroupedList(
+            children: [
+              for (final c in contacts)
+                ListTile(
+                  leading: Avatar(name: c['name'] as String, address: c['number'] as String, size: 40),
+                  title: Highlighted(c['name'] as String, terms: terms, maxLines: 1),
+                  subtitle: Text(c['number'] as String),
+                  onTap: () {
+                    onRemember();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => ChatScreen(address: c['number'] as String)),
+                    );
+                  },
+                ),
+            ],
+          ),
         ],
         if (bills.isNotEmpty) ...[
           const SectionLabel('Bills'),
-          for (final b in bills)
-            ListTile(
-              leading: HeroIcon(billIcon(b)),
-              title: Highlighted(b.title, terms: terms, maxLines: 1),
-              subtitle: Text('${b.amountText} · ${b.isPaid ? 'Paid' : b.dueText}'),
-              onTap: () {
-                onRemember();
-                showBillDetails(context, b);
-              },
-            ),
+          GroupedList(
+            children: [
+              for (final b in bills)
+                ListTile(
+                  leading: HeroIcon(billIcon(b)),
+                  title: Highlighted(b.title, terms: terms, maxLines: 1),
+                  subtitle: Text('${b.amountText} · ${b.isPaid ? 'Paid' : b.dueText}'),
+                  onTap: () {
+                    onRemember();
+                    showBillDetails(context, b);
+                  },
+                ),
+            ],
+          ),
         ],
-        if (txns.isNotEmpty) ...[SectionLabel('Transactions · ${txns.length}'), for (final m in txns.take(50)) hit(m)],
-        if (msgs.isNotEmpty) ...[SectionLabel('Messages · ${msgs.length}'), for (final m in msgs.take(150)) hit(m)],
+        if (txns.isNotEmpty) ...[
+          SectionLabel('Transactions · ${txns.length}'),
+          GroupedList(children: [for (final m in txns.take(50)) hit(m)]),
+        ],
+        if (msgs.isNotEmpty) ...[
+          SectionLabel('Messages · ${msgs.length}'),
+          GroupedList(children: [for (final m in msgs.take(150)) hit(m)]),
+        ],
         // Say so when the lists above were cut short.
         if (txns.length > 50 || msgs.length > 150)
           Padding(

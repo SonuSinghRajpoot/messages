@@ -6,6 +6,7 @@ import '../engine.dart';
 import '../theme/design.dart';
 import '../theme/icons.dart';
 import '../widgets/common.dart';
+import '../widgets/expressive.dart';
 
 /// Settings → Inbox chips: order, which chips show, the chip the inbox opens on, and the
 /// user's own chips (saved filters over senders and keywords).
@@ -20,97 +21,111 @@ class ChipsScreen extends StatelessWidget {
     final full = p.custom.length >= ChipPrefs.maxCustom;
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: HeroIcon(AppIcons.back),
-          onPressed: () => Navigator.maybePop(context),
-        ),
-        title: const Text('Inbox chips'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              // Order, visibility and default go back to how they started; your own chips stay.
-              m.setChipPrefs(
-                p.copyWith(
-                  order: [
-                    for (final c in InboxChip.values)
-                      if (c != InboxChip.ALL) c.name,
-                    for (final c in p.custom) c.key,
-                  ],
-                  hidden: ChipPrefs.defaultHidden,
-                  defaultChip: 'ALL',
-                ),
-              );
-            },
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
-      body: ReorderableListView(
-        padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 24),
-        header: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              child: Text(
-                'Drag to reorder. Switch a chip off to hide it: its messages still show in All. '
-                'Tap a chip to open the inbox on it.',
-                style: context.text.bodyMedium?.copyWith(color: context.textSecondary),
-              ),
+      backgroundColor: context.groupedPage,
+
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          CollapsingTitleBar(
+            leading: IconButton(
+              tooltip: 'Back',
+              icon: HeroIcon(AppIcons.back),
+              onPressed: () => Navigator.maybePop(context),
             ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _ChipRow(chipKey: 'ALL', prefs: p, fixed: true),
-            ),
-          ],
-        ),
-        footer: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              OutlinedButton.icon(
-                onPressed: full ? null : () => showCustomChipEditor(context),
-                icon: HeroIcon(AppIcons.plus, size: 18),
-                label: const Text('New chip'),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                full
-                    ? 'You have ${ChipPrefs.maxCustom} chips of your own, the most allowed. Delete one to add another.'
-                    : 'Your own chip collects messages with words you choose, from any sender, like '
-                          '"lounge". You can also add senders. They also stay in their usual chip. Up to ${ChipPrefs.maxCustom}.',
-                style: secondary,
+            title: 'Inbox chips',
+            actions: [
+              TextButton(
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  // Order, visibility and default go back to how they started; your own chips stay.
+                  m.setChipPrefs(
+                    p.copyWith(
+                      order: [
+                        for (final c in InboxChip.values)
+                          if (c != InboxChip.ALL) c.name,
+                        for (final c in p.custom) c.key,
+                      ],
+                      hidden: ChipPrefs.defaultHidden,
+                      defaultChip: 'ALL',
+                    ),
+                  );
+                },
+                child: const Text('Reset'),
               ),
             ],
           ),
-        ),
-        onReorderItem: (a, b) {
-          HapticFeedback.selectionClick();
-          final order = [...p.order];
-          order.insert(b, order.removeAt(a));
-          m.setChipPrefs(p.copyWith(order: order));
-        },
-        children: [
-          for (final k in p.order)
-            Padding(
-              key: ValueKey(k),
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _ChipRow(chipKey: k, prefs: p),
-            ),
         ],
+        body: ReorderableListView(
+          padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 24),
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                child: Text(
+                  'Drag to reorder. Switch a chip off to hide it: its messages still show in All. '
+                  'Tap a chip to open the inbox on it.',
+                  style: context.text.bodyMedium?.copyWith(color: context.textSecondary),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: GroupedList.gap),
+                child: _ChipRow(
+                  chipKey: 'ALL',
+                  prefs: p,
+                  fixed: true,
+                  radius: GroupedList.radiusOf(0, p.order.length + 1),
+                ),
+              ),
+            ],
+          ),
+          footer: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: full ? null : () => showCustomChipEditor(context),
+                  icon: HeroIcon(AppIcons.plus, size: 18),
+                  label: const Text('New chip'),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  full
+                      ? 'You have ${ChipPrefs.maxCustom} chips of your own, the most allowed. Delete one to add another.'
+                      : 'Your own chip collects messages with words you choose, from any sender, like '
+                            '"lounge". You can also add senders. They also stay in their usual chip. Up to ${ChipPrefs.maxCustom}.',
+                  style: secondary,
+                ),
+              ],
+            ),
+          ),
+          onReorderItem: (a, b) {
+            HapticFeedback.selectionClick();
+            final order = [...p.order];
+            order.insert(b, order.removeAt(a));
+            m.setChipPrefs(p.copyWith(order: order));
+          },
+          children: [
+            for (final (i, k) in p.order.indexed)
+              Padding(
+                key: ValueKey(k),
+                padding: const EdgeInsets.only(bottom: GroupedList.gap),
+                child: _ChipRow(chipKey: k, prefs: p, radius: GroupedList.radiusOf(i + 1, p.order.length + 1)),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _ChipRow extends StatelessWidget {
-  const _ChipRow({required this.chipKey, required this.prefs, this.fixed = false});
+  const _ChipRow({required this.chipKey, required this.prefs, required this.radius, this.fixed = false});
   final String chipKey;
   final ChipPrefs prefs;
+
+  /// Its corners in the grouped list.
+  final BorderRadius radius;
 
   /// "All": always shown, always first, not draggable.
   final bool fixed;
@@ -130,7 +145,7 @@ class _ChipRow extends StatelessWidget {
     ];
 
     return Container(
-      decoration: context.cardDecoration(radius: AppDesign.itemRadius),
+      decoration: BoxDecoration(color: context.card, borderRadius: radius),
       clipBehavior: Clip.antiAlias,
       child: Material(
         type: MaterialType.transparency,
@@ -239,6 +254,7 @@ Future<void> showCustomChipEditor(BuildContext context, {CustomChip? chip, Strin
     return Future.value();
   }
   return showModalBottomSheet(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     isScrollControlled: true,
     builder: (_) => _ChipEditor(chip: chip, keyword: keyword),

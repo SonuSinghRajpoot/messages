@@ -6,6 +6,7 @@ import '../engine.dart';
 import '../theme/design.dart';
 import '../theme/icons.dart';
 import 'common.dart';
+import 'expressive.dart';
 
 enum LinkKind { url, phone, email, upi }
 
@@ -148,6 +149,7 @@ void _linkSheet(BuildContext context, String raw) {
   final url = raw.contains('://') ? raw : 'https://$raw';
   final host = Uri.tryParse(url)?.host ?? raw;
   showModalBottomSheet<void>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     builder: (ctx) => SafeArea(
       child: Padding(

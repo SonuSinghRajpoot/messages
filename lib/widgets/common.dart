@@ -1,9 +1,12 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/design.dart';
 import '../theme/icons.dart';
 import '../theme/motion.dart';
+import 'expressive.dart';
 
 export 'toast.dart';
 
@@ -93,8 +96,264 @@ class Avatar extends StatelessWidget {
   }
 }
 
+/// A grouped list, as current Android draws one (Android 16 Settings, Gmail): each row its own
+/// tile with a small gap, rounder corners at the top and bottom of the group, no divider lines.
+/// Sits on [GroupedPage.color].
+class GroupedList extends StatelessWidget {
+  const GroupedList({super.key, required this.children, this.margin = const EdgeInsets.symmetric(horizontal: 12)});
+  final List<Widget> children;
+  final EdgeInsets margin;
+
+  static const outer = Radius.circular(20);
+  static const inner = Radius.circular(6);
+  static const gap = 3.0;
+
+  /// The shape of row [i] of [n].
+  static BorderRadius radiusOf(int i, int n) =>
+      BorderRadius.vertical(top: i == 0 ? outer : inner, bottom: i == n - 1 ? outer : inner);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: margin,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, child) in children.indexed)
+          Padding(
+            padding: EdgeInsets.only(bottom: i == children.length - 1 ? 0 : gap),
+            child: Material(
+              color: context.card,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(borderRadius: radiusOf(i, children.length)),
+              child: child,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// One row of a grouped list built lazily (ListView.builder): row [index] of [count].
+class GroupedTile extends StatelessWidget {
+  const GroupedTile({super.key, required this.index, required this.count, required this.child});
+  final int index, count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(12, 0, 12, index == count - 1 ? 0 : GroupedList.gap),
+    child: Material(
+      color: context.card,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: GroupedList.radiusOf(index, count)),
+      child: child,
+    ),
+  );
+}
+
+/// Connected button group (Material 3 Expressive), in place of a segmented button: pill buttons
+/// side by side with a small gap. The selected one is filled and fully round; the others are pale,
+/// with tighter corners where they meet a neighbour. Shapes spring between the two.
+class ConnectedButtons<T> extends StatelessWidget {
+  const ConnectedButtons({super.key, required this.segments, required this.selected, required this.onChanged});
+  final List<(T, String)> segments;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  static const _round = Radius.circular(20);
+  static const _inner = Radius.circular(8);
+
+  @override
+  Widget build(BuildContext context) {
+    final n = segments.length;
+    return Row(
+      children: [
+        for (final (i, (value, label)) in segments.indexed) ...[
+          if (i > 0) const SizedBox(width: 2),
+          Expanded(child: _segment(context, value, label, i, n)),
+        ],
+      ],
+    );
+  }
+
+  Widget _segment(BuildContext context, T value, String label, int i, int n) {
+    final on = value == selected;
+    final radius = on
+        ? const BorderRadius.all(_round)
+        : BorderRadius.horizontal(left: i == 0 ? _round : _inner, right: i == n - 1 ? _round : _inner);
+    final fg = on ? context.colors.onPrimary : context.colors.onSurface;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: AnimatedContainer(
+        duration: Motion.pick(context, Motion.medium),
+        curve: Curves.easeOutBack,
+        height: 40,
+        decoration: BoxDecoration(color: on ? context.colors.primary : context.card, borderRadius: radius),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            customBorder: RoundedRectangleBorder(borderRadius: radius),
+            onTap: on
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    onChanged(value);
+                  },
+            child: Center(
+              child: Text(label, style: context.text.labelLarge?.copyWith(color: fg)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Large title that shrinks into the top bar as the page scrolls (Material 3 large top app bar,
+/// as Android 16 Settings and Google's apps use), on the grouped-list grey. [back] adds the back
+/// button for pushed screens.
+Widget largeTitleBar(BuildContext context, String title, {List<Widget>? actions, bool back = false}) =>
+    CollapsingTitleBar(
+      title: title,
+      actions: actions,
+      leading: back
+          ? IconButton(tooltip: 'Back', icon: HeroIcon(AppIcons.back), onPressed: () => Navigator.maybePop(context))
+          : null,
+    );
+
+/// Pinned top bar whose big title shrinks and slides into the bar as the page scrolls, so the
+/// title is always on screen (Android 16 Settings style). Flutter's own large app bar instead
+/// clips the big title under the bar and only shows the small one once fully collapsed,
+/// leaving a stretch of scrolling with no title at all.
+class CollapsingTitleBar extends StatelessWidget {
+  const CollapsingTitleBar({super.key, required this.title, this.leading, this.actions});
+  final String title;
+  final Widget? leading;
+  final List<Widget>? actions;
+
+  @override
+  Widget build(BuildContext context) => SliverPersistentHeader(
+    pinned: true,
+    delegate: _CollapsingTitleDelegate(
+      title: title,
+      leading: leading,
+      actions: actions ?? const [],
+      top: MediaQuery.paddingOf(context).top,
+      background: context.groupedPage,
+      big: context.text.headlineMedium!,
+      small: context.text.titleLarge!,
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5),
+    ),
+  );
+}
+
+class _CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
+  _CollapsingTitleDelegate({
+    required this.title,
+    required this.leading,
+    required this.actions,
+    required this.top,
+    required this.background,
+    required this.big,
+    required this.small,
+    required this.textScaler,
+  });
+  final String title;
+  final Widget? leading;
+  final List<Widget> actions;
+  final double top;
+  final Color background;
+  final TextStyle big, small;
+  final TextScaler textScaler;
+
+  static const _bar = 64.0;
+  static const _extra = 72.0;
+
+  @override
+  double get minExtent => top + _bar;
+
+  @override
+  double get maxExtent => top + _bar + _extra;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final t = (shrinkOffset / _extra).clamp(0.0, 1.0);
+    final height = (maxExtent - shrinkOffset).clamp(minExtent, maxExtent);
+    // The title is laid out at the big size and scaled down, so it moves as one piece.
+    final scale = 1 - t * (1 - small.fontSize! / big.fontSize!);
+    final painter = TextPainter(
+      text: TextSpan(text: title, style: big),
+      maxLines: 1,
+      textScaler: textScaler,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final textH = painter.height;
+    painter.dispose();
+    final left = lerpDouble(20, leading != null ? 64 : 20, t)!;
+    // Expanded: 20 dp above the bottom edge. Collapsed: centred in the bar.
+    final bottom = lerpDouble(20, (_bar - textH * scale) / 2, t)!;
+    final reserve = actions.length * 48.0 * t + 16;
+
+    return Material(
+      color: background,
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          children: [
+            Positioned(
+              left: left,
+              right: reserve,
+              bottom: bottom,
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.bottomLeft,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: big.copyWith(color: Theme.of(context).colorScheme.onSurface),
+                    textScaler: textScaler,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: top,
+              left: 4,
+              right: 4,
+              height: _bar,
+              child: Row(children: [?leading, const Spacer(), ...actions]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_CollapsingTitleDelegate old) =>
+      old.title != title ||
+      old.leading != leading ||
+      old.actions != actions ||
+      old.top != top ||
+      old.background != background ||
+      old.big != big ||
+      old.textScaler != textScaler;
+}
+
+/// Page colour behind grouped lists: light grey so white tiles stand out; in dark mode the page
+/// stays dark and tiles are a shade lighter.
+extension GroupedPage on BuildContext {
+  Color get groupedPage => isDark ? colors.surface : colors.surfaceContainer;
+}
+
+/// Section title, as current Android draws them: sentence case in the accent colour, lined up
+/// with the content inside the tiles below (12 dp margin + 16 dp padding).
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.padding = const EdgeInsets.fromLTRB(16, 20, 16, 8), this.trailing});
+  const SectionLabel(this.text, {super.key, this.padding = const EdgeInsets.fromLTRB(28, 20, 16, 8), this.trailing});
   final String text;
   final EdgeInsets padding;
   final Widget? trailing;
@@ -105,10 +364,7 @@ class SectionLabel extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(
-            text.toUpperCase(),
-            style: context.text.labelMedium?.copyWith(color: context.textSecondary, letterSpacing: 0.8),
-          ),
+          child: Text(text, style: context.text.titleSmall?.copyWith(color: context.colors.primary)),
         ),
         ?trailing,
       ],
@@ -139,12 +395,8 @@ class _DelayedProgressState extends State<DelayedProgress> {
 
   @override
   Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: AnimatedOpacity(
-      opacity: _show ? 1 : 0,
-      duration: Motion.fast,
-      child: const LinearProgressIndicator(minHeight: 2),
-    ),
+    alignment: const Alignment(0, -0.4),
+    child: AnimatedOpacity(opacity: _show ? 1 : 0, duration: Motion.fast, child: const LoadingIndicator()),
   );
 }
 
@@ -233,6 +485,7 @@ class SheetAction {
 Future<void> showActionSheet(BuildContext context, {String? title, required List<SheetAction> actions}) {
   HapticFeedback.mediumImpact();
   return showModalBottomSheet<void>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(
@@ -270,6 +523,7 @@ Future<bool> confirmSheet(
   bool danger = false,
 }) async {
   final ok = await showModalBottomSheet<bool>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     builder: (ctx) => SafeArea(
       child: Padding(
@@ -318,6 +572,7 @@ Future<T?> pickSheet<T>(
   String? subtitle,
 }) {
   return showModalBottomSheet<T>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(

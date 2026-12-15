@@ -11,6 +11,7 @@ import 'accounts.dart';
 import 'chips.dart';
 import 'update.dart';
 import 'recycle_bin.dart';
+import '../widgets/expressive.dart';
 
 const _otpDeleteOptions = [0, 1, 3, 7, 14, 30];
 
@@ -54,21 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return CustomScrollView(
       slivers: [
-        SliverSafeArea(
-          bottom: false,
-          sliver: SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Settings', style: context.text.headlineMedium),
-                ),
-              ),
-            ),
-          ),
-        ),
+        largeTitleBar(context, 'Settings'),
         SliverList.list(
           children: [
             _Group('Appearance', [
@@ -411,6 +398,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _remindDaysSheet(BuildContext context, AppModel m, List<int> current) async {
     final sel = {...current};
     final ok = await showModalBottomSheet<bool>(
+      sheetAnimationStyle: sheetMotion(context),
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SafeArea(
@@ -466,6 +454,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _remindTimesSheet(BuildContext context, AppModel m, List<int> current) async {
     final times = [...current];
     final ok = await showModalBottomSheet<bool>(
+      sheetAnimationStyle: sheetMotion(context),
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SafeArea(
@@ -543,21 +532,7 @@ class _Group extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       SectionLabel(title),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppDesign.screenH),
-        child: Container(
-          decoration: context.cardDecoration(),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) Divider(indent: 56, height: 1, color: context.border),
-                children[i],
-              ],
-            ],
-          ),
-        ),
-      ),
+      GroupedList(children: children),
     ],
   );
 }
@@ -644,40 +619,42 @@ class _KeptScreen extends StatelessWidget {
     final m = AppScope.of(context);
     final kept = m.keepSenders;
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: HeroIcon(AppIcons.back),
-          onPressed: () => Navigator.maybePop(context),
-        ),
-        title: const Text('Never auto-delete'),
-      ),
-      body: kept.isEmpty
-          ? EmptyState(
-              icon: AppIcons.shield,
-              title: 'No chats kept',
-              body:
-                  'Open a chat, tap ⋮ and choose Never auto-delete. Its messages are then skipped by '
-                  'OTP auto-delete and missed-call clean-up.',
-            )
-          : ListView(
-              padding: const EdgeInsets.all(AppDesign.screenH),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                  child: Text(
-                    'Messages from these senders are never deleted automatically, even when an '
-                    'auto-delete rule matches them. You can still delete them yourself.',
-                    style: context.text.bodyMedium?.copyWith(color: context.textSecondary),
+      backgroundColor: context.groupedPage,
+
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          CollapsingTitleBar(
+            leading: IconButton(
+              tooltip: 'Back',
+              icon: HeroIcon(AppIcons.back),
+              onPressed: () => Navigator.maybePop(context),
+            ),
+            title: 'Never auto-delete',
+          ),
+        ],
+        body: kept.isEmpty
+            ? EmptyState(
+                icon: AppIcons.shield,
+                title: 'No chats kept',
+                body:
+                    'Open a chat, tap ⋮ and choose Never auto-delete. Its messages are then skipped by '
+                    'OTP auto-delete and missed-call clean-up.',
+              )
+            : ListView(
+                padding: const EdgeInsets.all(AppDesign.screenH),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    child: Text(
+                      'Messages from these senders are never deleted automatically, even when an '
+                      'auto-delete rule matches them. You can still delete them yourself.',
+                      style: context.text.bodyMedium?.copyWith(color: context.textSecondary),
+                    ),
                   ),
-                ),
-                Container(
-                  decoration: context.cardDecoration(),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
+                  GroupedList(
+                    margin: EdgeInsets.zero,
                     children: [
-                      for (final (i, k) in kept.indexed) ...[
-                        if (i > 0) Divider(height: 1, indent: 16, color: context.border),
+                      for (final k in kept)
                         ListTile(
                           title: Text(k['name'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
                           trailing: TextButton(
@@ -688,12 +665,11 @@ class _KeptScreen extends StatelessWidget {
                             child: const Text('Remove'),
                           ),
                         ),
-                      ],
                     ],
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -750,6 +726,7 @@ void _showFontSheet(BuildContext context) {
   final m = AppScope.read(context);
   final start = m.fontStep;
   showModalBottomSheet<void>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     builder: (ctx) => SafeArea(child: _FontSheet(initial: start)),
   ).then((_) {

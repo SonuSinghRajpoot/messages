@@ -160,26 +160,23 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDesign.buttonRadius + 4)),
         extendedTextStyle: t(15, FontWeight.w600, s.onPrimary),
       ),
+      // Buttons: pills, as current Android draws them. Pressed, the corners tighten a little and
+      // spring back (Material 3 Expressive's shape morph); Material animates between the two.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 48),
           textStyle: t(15, FontWeight.w600),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDesign.buttonRadius)),
-        ),
+        ).copyWith(shape: _pillMorph),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 48),
           side: BorderSide(color: border),
           textStyle: t(15, FontWeight.w600),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDesign.buttonRadius)),
-        ),
+        ).copyWith(shape: _pillMorph),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          textStyle: t(14, FontWeight.w600),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDesign.buttonRadius)),
-        ),
+        style: TextButton.styleFrom(textStyle: t(14, FontWeight.w600)).copyWith(shape: _pillMorph),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: s.surfaceContainerLowest,
@@ -285,3 +282,10 @@ class AppTheme {
     );
   }
 }
+
+/// Pill at rest; slightly squarer while pressed.
+final WidgetStateProperty<OutlinedBorder> _pillMorph = WidgetStateProperty.resolveWith(
+  (states) => states.contains(WidgetState.pressed)
+      ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDesign.buttonRadius))
+      : const StadiumBorder(),
+);

@@ -8,6 +8,7 @@ import '../theme/design.dart';
 import '../theme/icons.dart';
 import '../theme/motion.dart';
 import '../widgets/common.dart';
+import '../widgets/expressive.dart';
 
 /// One message matched by a custom chip.
 class ChipMessage {
@@ -118,17 +119,10 @@ class _ChipMessagesState extends State<ChipMessages> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 4, AppDesign.screenH, 4),
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('By month')),
-              ButtonSegment(value: true, label: Text('By sender')),
-            ],
-            selected: {bySender},
-            onSelectionChanged: (s) {
-              HapticFeedback.selectionClick();
-              m.set('chipView', s.first ? 'SENDER' : 'MONTH');
-            },
+          child: ConnectedButtons<bool>(
+            segments: const [(false, 'By month'), (true, 'By sender')],
+            selected: bySender,
+            onChanged: (v) => m.set('chipView', v ? 'SENDER' : 'MONTH'),
           ),
         ),
         AnimatedSwitcher(
@@ -150,19 +144,9 @@ class _ChipMessagesState extends State<ChipMessages> {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 12),
-                  child: AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (final (i, x) in entry.value.indexed) ...[
-                          if (i > 0) Divider(height: 1, indent: 64, color: context.border),
-                          _MessageRow(message: x, chip: widget.chip),
-                        ],
-                      ],
-                    ),
-                  ),
+                GroupedList(
+                  margin: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 12),
+                  children: [for (final x in entry.value) _MessageRow(message: x, chip: widget.chip)],
                 ),
               ],
               if (items.length >= ChipMessages.limit)
@@ -240,6 +224,7 @@ class _MessageRow extends StatelessWidget {
 Future<void> _showPreview(BuildContext context, ChipMessage x, CustomChip chip) {
   final m = AppScope.read(context);
   return showModalBottomSheet<void>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(

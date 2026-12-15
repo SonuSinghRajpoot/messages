@@ -6,6 +6,7 @@ import '../engine.dart';
 import '../theme/design.dart';
 import '../theme/icons.dart';
 import '../widgets/common.dart';
+import '../widgets/expressive.dart';
 
 /// "Card settings" for cards, "Account settings" for everything else.
 String accountSettingsLabel(String kind) => kind == 'CREDIT_CARD' ? 'Card settings' : 'Account settings';
@@ -21,27 +22,40 @@ class AccountsScreen extends StatelessWidget {
     final tracked = all.where((a) => !a.ignored).toList();
     final ignored = all.where((a) => a.ignored).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Cards & accounts')),
-      body: all.isEmpty
-          ? EmptyState(
-              icon: AppIcons.card,
-              title: 'No cards or accounts yet',
-              body: 'They appear here once a bill is found in your messages or added by hand.',
-            )
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                  child: Text(
-                    'Name a card and its bills use that name from now on. Changes apply to future bills too.',
-                    style: context.text.bodySmall?.copyWith(color: context.textSecondary),
-                  ),
-                ),
-                if (tracked.isNotEmpty) _Section('Tracking', tracked),
-                if (ignored.isNotEmpty) _Section('Not tracked', ignored),
-              ],
+      backgroundColor: context.groupedPage,
+
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          CollapsingTitleBar(
+            leading: IconButton(
+              tooltip: 'Back',
+              icon: HeroIcon(AppIcons.back),
+              onPressed: () => Navigator.maybePop(context),
             ),
+            title: 'Cards & accounts',
+          ),
+        ],
+        body: all.isEmpty
+            ? EmptyState(
+                icon: AppIcons.card,
+                title: 'No cards or accounts yet',
+                body: 'They appear here once a bill is found in your messages or added by hand.',
+              )
+            : ListView(
+                padding: const EdgeInsets.only(bottom: 24),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                    child: Text(
+                      'Name a card and its bills use that name from now on. Changes apply to future bills too.',
+                      style: context.text.bodySmall?.copyWith(color: context.textSecondary),
+                    ),
+                  ),
+                  if (tracked.isNotEmpty) _Section('Tracking', tracked),
+                  if (ignored.isNotEmpty) _Section('Not tracked', ignored),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -56,20 +70,7 @@ class _Section extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       SectionLabel(title),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppDesign.screenH),
-        child: AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (final (i, a) in items.indexed) ...[
-                if (i > 0) Divider(height: 1, indent: 68, color: context.border),
-                _AccountRow(a),
-              ],
-            ],
-          ),
-        ),
-      ),
+      GroupedList(children: [for (final a in items) _AccountRow(a)]),
     ],
   );
 }
@@ -173,8 +174,12 @@ Future<void> showAccountEditorFor(BuildContext context, Bill b) async {
   return showAccountEditor(context, a);
 }
 
-Future<void> showAccountEditor(BuildContext context, Account a) =>
-    showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => _AccountEditor(a));
+Future<void> showAccountEditor(BuildContext context, Account a) => showModalBottomSheet(
+  sheetAnimationStyle: sheetMotion(context),
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => _AccountEditor(a),
+);
 
 class _AccountEditor extends StatefulWidget {
   const _AccountEditor(this.a);

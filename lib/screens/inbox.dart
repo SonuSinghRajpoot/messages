@@ -18,6 +18,7 @@ import 'new_chat.dart';
 import 'recycle_bin.dart';
 import 'money.dart';
 import 'search.dart';
+import '../widgets/expressive.dart';
 
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
@@ -232,15 +233,19 @@ class _InboxScreenState extends State<InboxScreen> {
         if (!didPop) _clearSelection();
       },
       child: Scaffold(
+        backgroundColor: context.isDark ? context.colors.surface : context.colors.surfaceContainer,
         floatingActionButton: selecting
             ? null
             : FloatingActionButton.extended(
                 heroTag: 'fab-inbox',
+                // Tonal, as Material 3 now prefers: easy to find, not the loudest thing on screen.
+                backgroundColor: context.colors.primaryContainer,
+                foregroundColor: context.colors.onPrimaryContainer,
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NewChatScreen())),
                 // Shrinks to an icon button on scroll; the label resizes smoothly (Flutter's own toggle snaps).
                 extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
                 extendedIconLabelSpacing: 0,
-                icon: HeroIcon(AppIcons.compose, color: context.colors.onPrimary),
+                icon: HeroIcon(AppIcons.compose, color: context.colors.onPrimaryContainer),
                 label: AnimatedSize(
                   duration: Motion.pick(context, Motion.medium),
                   curve: Motion.emphasized,
@@ -262,40 +267,32 @@ class _InboxScreenState extends State<InboxScreen> {
               },
               child: CustomScrollView(
                 slivers: [
-                  SliverSafeArea(
-                    bottom: false,
-                    sliver: SliverToBoxAdapter(
-                      child: Padding(
-                        // No end padding: the ⋮ glyph sits mid-way in its 48 dp button, so this lines its dots up
-                        // with the title's 20 dp left margin.
-                        padding: const EdgeInsets.fromLTRB(20, 12, 0, 4),
-                        child: Row(
-                          children: [
-                            Expanded(child: Text('Messages', style: context.text.headlineMedium)),
-                            const _SearchButton(),
-                            PopupMenuButton<String>(
-                              icon: HeroIcon(AppIcons.more),
-                              onSelected: (v) {
-                                if (v == 'read') {
-                                  Engine.call('markAllRead', {
-                                    'threadIds': (list ?? []).where((c) => c.unread).map((c) => c.threadId).toList(),
-                                  });
-                                } else if (v == 'spam') {
-                                  _select(InboxChip.SPAM.name);
-                                } else if (v == 'bin') {
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const RecycleBinScreen()));
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                const PopupMenuItem(value: 'read', child: Text('Mark all as read')),
-                                PopupMenuItem(value: 'spam', child: Text(spamCount > 0 ? 'Spam ($spamCount)' : 'Spam')),
-                                const PopupMenuItem(value: 'bin', child: Text('Recycle bin')),
-                              ],
+                  largeTitleBar(
+                    context,
+                    'Messages',
+                    actions: [
+                      const _SearchButton(),
+                      ExpressiveMenu(
+                        groups: [
+                          [
+                            MenuEntry(
+                              'Mark all as read',
+                              () => Engine.call('markAllRead', {
+                                'threadIds': (list ?? []).where((c) => c.unread).map((c) => c.threadId).toList(),
+                              }),
                             ),
                           ],
-                        ),
+                          [
+                            MenuEntry(spamCount > 0 ? 'Spam ($spamCount)' : 'Spam', () => _select(InboxChip.SPAM.name)),
+                            MenuEntry(
+                              'Recycle bin',
+                              () =>
+                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const RecycleBinScreen())),
+                            ),
+                          ],
+                        ],
                       ),
-                    ),
+                    ],
                   ),
                   if (m.loaded && !m.isDefault) SliverToBoxAdapter(child: _DefaultBanner()),
                   SliverToBoxAdapter(
@@ -362,8 +359,8 @@ class _InboxScreenState extends State<InboxScreen> {
                     // First launch only (later launches show the saved inbox at once).
                     const SliverToBoxAdapter(
                       child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: AppDesign.screenH, vertical: 16),
-                        child: LinearProgressIndicator(),
+                        padding: EdgeInsets.symmetric(horizontal: AppDesign.screenH, vertical: 48),
+                        child: Center(child: LoadingIndicator()),
                       ),
                     )
                   else if (list.isEmpty)
@@ -410,6 +407,8 @@ class _InboxScreenState extends State<InboxScreen> {
                             onRemoved: () => _removed(list[i]),
                             child: _ConversationRow(
                               conv: list[i],
+                              first: i == 0,
+                              last: i == list.length - 1,
                               selected: _selected.contains(list[i].threadId),
                               onTap: () => selecting ? _toggleSelect(list[i]) : _open(list[i]),
                               onLongPress: () => _toggleSelect(list[i]),
@@ -624,9 +623,13 @@ class _BillsDueCard extends StatelessWidget {
     final first = due.first;
     final accent = overdue > 0 ? context.danger : context.warning;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 8, AppDesign.screenH, 0),
+      // Lined up with the message cards, with a gap below so it reads as an alert, not a message.
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: AppCard(
-        radius: AppDesign.itemRadius,
+        radius: 20,
+        // A light wash of the alert colour (amber, or red when overdue).
+        color: Color.alphaBlend(accent.withValues(alpha: context.isDark ? 0.12 : 0.07), context.card),
+        border: accent.withValues(alpha: 0.35),
         onTap: () => HomeScreen.selectTab(HomeTab.bills),
         child: Row(
           children: [
@@ -705,7 +708,9 @@ class _CategoryChip extends StatelessWidget {
 
   /// Material 3 choice chip (its own selection animation and ripple) with a standard count [Badge].
   @override
-  Widget build(BuildContext context) => ChoiceChip(
+  Widget build(BuildContext context) => SpringOnSelect(active: selected, child: _chip(context));
+
+  Widget _chip(BuildContext context) => ChoiceChip(
     selected: selected,
     onSelected: (_) => onTap(),
     label: Row(
@@ -769,102 +774,147 @@ class _ConversationRow extends StatelessWidget {
     required this.onLongPress,
     required this.onAvatarTap,
     this.selected = false,
+    this.first = false,
+    this.last = false,
   });
   final Conversation conv;
   final VoidCallback onTap, onLongPress, onAvatarTap;
   final bool selected;
 
+  /// Ends of the list: rounder outer corners, so the cards read as one group.
+  final bool first, last;
+
+  static const _outer = Radius.circular(20);
+  static const _inner = Radius.circular(6);
+
   @override
   Widget build(BuildContext context) {
     final c = conv;
     final bold = c.unread;
-    return Semantics(
-      selected: selected,
-      child: Material(
-        color: selected ? context.colors.primaryContainer.withValues(alpha: 0.55) : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Tapping the picture selects, as in Google Messages.
-                GestureDetector(
-                  onTap: onAvatarTap,
-                  child: AnimatedSwitcher(
-                    duration: Motion.pick(context, Motion.fast),
-                    transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                    child: selected
-                        ? Container(
-                            key: const ValueKey('check'),
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
-                            alignment: Alignment.center,
-                            child: HeroIcon(AppIcons.check, size: 22, color: context.colors.onPrimary),
-                          )
-                        : KeyedSubtree(
-                            key: const ValueKey('avatar'),
-                            child: Avatar(name: c.name, address: c.address, business: c.business, size: 44),
-                          ),
+    final summary = c.summary;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, last ? 0 : 3),
+      child: Semantics(
+        selected: selected,
+        child: Material(
+          color: selected
+              ? Color.alphaBlend(context.colors.primaryContainer.withValues(alpha: 0.7), context.card)
+              : context.card,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: first ? _outer : _inner, bottom: last ? _outer : _inner),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Tapping the picture selects, as in Google Messages.
+                  GestureDetector(
+                    onTap: onAvatarTap,
+                    child: AnimatedSwitcher(
+                      duration: Motion.pick(context, Motion.fast),
+                      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+                      child: selected
+                          ? Container(
+                              key: const ValueKey('check'),
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
+                              alignment: Alignment.center,
+                              child: HeroIcon(AppIcons.check, size: 22, color: context.colors.onPrimary),
+                            )
+                          : KeyedSubtree(
+                              key: const ValueKey('avatar'),
+                              child: Avatar(name: c.name, address: c.address, business: c.business, size: 44),
+                            ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              c.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.text.titleMedium?.copyWith(
-                                fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                c.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.text.titleMedium?.copyWith(
+                                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
-                          if (c.pinned) ...[
-                            HeroIcon(AppIcons.pin, size: 14, color: context.textTertiary),
-                            const SizedBox(width: 6),
+                            if (c.pinned) ...[
+                              HeroIcon(AppIcons.pin, size: 14, color: context.textTertiary),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              Fmt.listTime(c.date),
+                              style: context.text.bodySmall?.copyWith(
+                                color: bold ? context.colors.primary : context.textTertiary,
+                                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
                           ],
-                          Text(
-                            Fmt.listTime(c.date),
-                            style: context.text.bodySmall?.copyWith(
-                              color: bold ? context.colors.primary : context.textTertiary,
-                              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: summary == null
+                                  ? Text(
+                                      c.snippet,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.text.bodyMedium?.copyWith(
+                                        color: bold ? context.colors.onSurface : context.textSecondary,
+                                        fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+                                        height: 1.42,
+                                      ),
+                                    )
+                                  // Like an email subject: the gist in one strong line, the message under it.
+                                  : Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          summary,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.text.bodyMedium?.copyWith(
+                                            color: context.colors.onSurface,
+                                            fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                                            height: 1.42,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                          ),
+                                        ),
+                                        Text(
+                                          c.snippet,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.text.bodyMedium?.copyWith(
+                                            color: context.textSecondary,
+                                            height: 1.42,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              c.snippet,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.text.bodyMedium?.copyWith(
-                                color: bold ? context.colors.onSurface : context.textSecondary,
-                                fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-                                height: 1.42,
-                              ),
-                            ),
-                          ),
-                          // A fresh OTP gets a copy button here; otherwise the unread dot.
-                          _OtpOrDot(conv: c, unread: bold),
-                        ],
-                      ),
-                    ],
+                            // A fresh OTP gets a copy button here; otherwise the unread dot.
+                            _OtpOrDot(conv: c, unread: bold),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1021,9 +1071,9 @@ class _OtpChipState extends State<OtpChip> {
   @override
   Widget build(BuildContext context) => Material(
     color: _copied ? context.success.withValues(alpha: 0.15) : context.colors.secondaryContainer,
-    borderRadius: BorderRadius.circular(AppDesign.buttonRadius),
+    shape: const StadiumBorder(),
+    clipBehavior: Clip.antiAlias,
     child: InkWell(
-      borderRadius: BorderRadius.circular(AppDesign.buttonRadius),
       onTap: _copy,
       // At least 40dp tall, so it stays easy to hit at the smallest text size.
       child: ConstrainedBox(

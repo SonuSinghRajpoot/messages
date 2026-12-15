@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../app_model.dart';
 import '../engine.dart';
@@ -7,6 +6,7 @@ import '../theme/design.dart';
 import '../theme/icons.dart';
 import '../widgets/common.dart';
 import 'chat.dart';
+import '../widgets/expressive.dart';
 
 /// A transaction read from an SMS (see TransactionParser on the Android side).
 class Txn {
@@ -74,17 +74,10 @@ class MoneyHeader extends StatelessWidget {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 4),
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('Chats')),
-              ButtonSegment(value: true, label: Text('Transactions')),
-            ],
-            selected: {list},
-            onSelectionChanged: (s) {
-              HapticFeedback.selectionClick();
-              onView(s.first);
-            },
+          child: ConnectedButtons<bool>(
+            segments: const [(false, 'Chats'), (true, 'Transactions')],
+            selected: list,
+            onChanged: onView,
           ),
         ),
       ],
@@ -225,7 +218,7 @@ class _TransactionListState extends State<TransactionList> {
           padding: const EdgeInsets.all(16),
           child: Center(
             child: _loading
-                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const LoadingIndicator(size: 36)
                 : OutlinedButton(onPressed: _load, child: const Text('Show older')),
           ),
         ),

@@ -5,6 +5,7 @@ import '../theme/design.dart';
 import '../theme/icons.dart';
 import '../theme/motion.dart';
 import '../widgets/common.dart';
+import '../widgets/expressive.dart';
 
 /// Recycle bin (SPEC §13): restore or delete forever. Each entry shows when it goes for good.
 class RecycleBinScreen extends StatefulWidget {
@@ -79,6 +80,7 @@ class _RecycleBinScreenState extends State<RecycleBinScreen> {
     final id = x['id'] as int;
     final date = x['date'] as int?;
     showModalBottomSheet<void>(
+      sheetAnimationStyle: sheetMotion(context),
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
@@ -156,62 +158,73 @@ class _RecycleBinScreenState extends State<RecycleBinScreen> {
     final e = _entries;
     final selecting = _selected.isNotEmpty;
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: selecting ? 'Clear selection' : 'Back',
-          icon: HeroIcon(selecting ? AppIcons.close : AppIcons.back),
-          onPressed: () => selecting ? setState(_selected.clear) : Navigator.maybePop(context),
-        ),
-        title: Text(selecting ? '${_selected.length} selected' : 'Recycle bin'),
-      ),
-      body: e == null
-          ? const DelayedProgress()
-          : e.isEmpty
-          ? EmptyState(
-              icon: AppIcons.trash,
-              title: 'Recycle bin is empty',
-              body: 'Deleted messages stay here for a while before they go for good.',
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 120),
-              itemCount: e.length,
-              itemBuilder: (context, i) {
-                final x = e[i];
-                final id = x['id'] as int;
-                final sel = _selected.contains(id);
-                return RowTransition(
-                  key: ValueKey(id),
-                  removing: _leaving.contains(id),
-                  child: ListTile(
-                    selected: sel,
-                    selectedTileColor: context.colors.primaryContainer.withValues(alpha: 0.5),
-                    leading: sel
-                        ? CircleAvatar(
-                            radius: 24,
-                            backgroundColor: context.colors.primary,
-                            child: HeroIcon(AppIcons.check, color: context.colors.onPrimary),
-                          )
-                        : Avatar(name: x['name'] as String? ?? '', address: x['address'] as String? ?? ''),
-                    title: Text(x['name'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(x['body'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 2),
-                        Text(
-                          _expiry(x['expiresAt'] as int?),
-                          style: context.text.labelSmall?.copyWith(color: context.warning),
-                        ),
-                      ],
-                    ),
-                    isThreeLine: true,
-                    // Tap reads the message; once selecting, tap adds or removes it.
-                    onTap: () => selecting ? setState(() => sel ? _selected.remove(id) : _selected.add(id)) : _open(x),
-                    onLongPress: () => setState(() => _selected.add(id)),
-                  ),
-                );
-              },
+      backgroundColor: context.groupedPage,
+
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          CollapsingTitleBar(
+            leading: IconButton(
+              tooltip: selecting ? 'Clear selection' : 'Back',
+              icon: HeroIcon(selecting ? AppIcons.close : AppIcons.back),
+              onPressed: () => selecting ? setState(_selected.clear) : Navigator.maybePop(context),
             ),
+            title: selecting ? '${_selected.length} selected' : 'Recycle bin',
+          ),
+        ],
+        body: e == null
+            ? const DelayedProgress()
+            : e.isEmpty
+            ? EmptyState(
+                icon: AppIcons.trash,
+                title: 'Recycle bin is empty',
+                body: 'Deleted messages stay here for a while before they go for good.',
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.only(top: 8, bottom: 120),
+                itemCount: e.length,
+                itemBuilder: (context, i) {
+                  final x = e[i];
+                  final id = x['id'] as int;
+                  final sel = _selected.contains(id);
+                  return RowTransition(
+                    key: ValueKey(id),
+                    removing: _leaving.contains(id),
+                    child: GroupedTile(
+                      index: i,
+                      count: e.length,
+                      child: ListTile(
+                        selected: sel,
+                        selectedTileColor: context.colors.primaryContainer.withValues(alpha: 0.5),
+                        leading: sel
+                            ? CircleAvatar(
+                                radius: 24,
+                                backgroundColor: context.colors.primary,
+                                child: HeroIcon(AppIcons.check, color: context.colors.onPrimary),
+                              )
+                            : Avatar(name: x['name'] as String? ?? '', address: x['address'] as String? ?? ''),
+                        title: Text(x['name'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(x['body'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                            const SizedBox(height: 2),
+                            Text(
+                              _expiry(x['expiresAt'] as int?),
+                              style: context.text.labelSmall?.copyWith(color: context.warning),
+                            ),
+                          ],
+                        ),
+                        isThreeLine: true,
+                        // Tap reads the message; once selecting, tap adds or removes it.
+                        onTap: () =>
+                            selecting ? setState(() => sel ? _selected.remove(id) : _selected.add(id)) : _open(x),
+                        onLongPress: () => setState(() => _selected.add(id)),
+                      ),
+                    ),
+                  );
+                },
+              ),
+      ),
       bottomNavigationBar: (e?.isNotEmpty ?? false)
           ? SafeArea(
               child: Padding(

@@ -60,7 +60,9 @@ class _NewChatScreenState extends State<NewChatScreen> {
           }).toList();
     final looksLikeNumber = RegExp(r'^\+?[\d\s-]{3,}$').hasMatch(_q.text.trim());
     return Scaffold(
+      backgroundColor: context.groupedPage,
       appBar: AppBar(
+        backgroundColor: context.groupedPage,
         leading: IconButton(
           tooltip: 'Back',
           icon: HeroIcon(AppIcons.back),
@@ -100,24 +102,29 @@ class _NewChatScreenState extends State<NewChatScreen> {
           else
             Expanded(
               child: ListView(
+                padding: const EdgeInsets.only(top: 8, bottom: 16),
                 children: [
-                  if (looksLikeNumber)
-                    ListTile(
-                      leading: CircleAvatar(
-                        radius: 24,
-                        backgroundColor: context.colors.primaryContainer,
-                        child: HeroIcon(AppIcons.send, size: 20, color: context.colors.onPrimaryContainer),
-                      ),
-                      title: Text('Send to ${_q.text.trim()}'),
-                      onTap: () => _open(_q.text.trim()),
-                    ),
-                  for (final c in list.take(200))
-                    ListTile(
-                      leading: Avatar(name: c['name'] as String, address: c['number'] as String),
-                      title: Text(c['name'] as String),
-                      subtitle: Text(c['number'] as String),
-                      onTap: () => _open(c['number'] as String),
-                    ),
+                  GroupedList(
+                    children: [
+                      if (looksLikeNumber)
+                        ListTile(
+                          leading: CircleAvatar(
+                            radius: 24,
+                            backgroundColor: context.colors.primaryContainer,
+                            child: HeroIcon(AppIcons.send, size: 20, color: context.colors.onPrimaryContainer),
+                          ),
+                          title: Text('Send to ${_q.text.trim()}'),
+                          onTap: () => _open(_q.text.trim()),
+                        ),
+                      for (final c in list.take(200))
+                        ListTile(
+                          leading: Avatar(name: c['name'] as String, address: c['number'] as String),
+                          title: Text(c['name'] as String),
+                          subtitle: Text(c['number'] as String),
+                          onTap: () => _open(c['number'] as String),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),

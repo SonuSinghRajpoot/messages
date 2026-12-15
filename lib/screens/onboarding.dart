@@ -6,6 +6,7 @@ import '../engine.dart';
 import '../theme/design.dart';
 import '../theme/icons.dart';
 import '../theme/motion.dart';
+import '../widgets/expressive.dart';
 
 /// First run (SPEC §4): default SMS app, then each permission with its reason. Everything optional
 /// except the default role, which Android needs for receiving and sending.
@@ -145,7 +146,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 tween: Tween(end: (_i + 1) / _steps.length),
                 duration: Motion.medium,
                 curve: Motion.standard,
-                builder: (context, v, _) => LinearProgressIndicator(value: v),
+                builder: (context, v, _) => WavyProgress(value: v),
               ),
               const SizedBox(height: 8),
               Text(

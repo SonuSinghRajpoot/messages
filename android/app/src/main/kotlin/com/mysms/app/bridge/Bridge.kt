@@ -472,7 +472,18 @@ class Bridge(private val activity: Activity, private val c: AppContainer, messen
         "business" to cv.isBusiness,
         "otpDisplay" to cv.otp?.displayCode, "otpMerchant" to cv.otp?.merchant,
         "otpValidMin" to cv.otp?.validityMinutes,
+        "summary" to summaryOf(cv),
     )
+
+    /** Summary lines by thread and latest message, so a reload only parses what changed. */
+    private val summaries = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, String?>>()
+
+    private fun summaryOf(cv: Conversation): String? {
+        summaries[cv.threadId]?.let { (date, s) -> if (date == cv.date) return s }
+        val s = com.mysms.app.classify.MessageSummary.of(cv.category, cv.address, cv.snippet, cv.date)
+        summaries[cv.threadId] = cv.date to s
+        return s
+    }
 
     private fun snapshotFile() = java.io.File(activity.noBackupFilesDir, "inbox_snapshot.json")
 

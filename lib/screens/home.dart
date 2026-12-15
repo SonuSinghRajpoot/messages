@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app_model.dart';
 import '../theme/icons.dart';
 import '../theme/motion.dart';
+import '../widgets/common.dart';
 import 'bills.dart';
 import 'inbox.dart';
 import 'settings.dart';
@@ -78,6 +79,8 @@ class _HomeScreenState extends State<HomeScreen> {
             if (!didPop) HomeScreen.selectTab(HomeTab.messages);
           },
           child: Scaffold(
+            // Grey page for the grouped lists on the tabs.
+            backgroundColor: context.groupedPage,
             body: PageView(
               controller: _pages,
               // No swiping to another tab mid-selection.

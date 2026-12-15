@@ -76,7 +76,8 @@ class Conversation {
       business = m['business'] == true,
       otpDisplay = m['otpDisplay'] as String?,
       otpMerchant = m['otpMerchant'] as String?,
-      otpValidMin = m['otpValidMin'] as int?;
+      otpValidMin = m['otpValidMin'] as int?,
+      summary = m['summary'] as String?;
 
   final int threadId;
   final String address, name, snippet;
@@ -84,6 +85,10 @@ class Conversation {
   final bool unread, pinned, business;
   final Category category;
   final String? otpDisplay, otpMerchant;
+
+  /// Bold one-line gist for messages the app understands ("₹2,194.86 refund · Zepto"), like an
+  /// email subject; null for others, which show a two-line preview instead.
+  final String? summary;
 
   /// How long the OTP says it is valid, in minutes (null when the message doesn't say).
   final int? otpValidMin;

@@ -8,6 +8,7 @@ import '../engine.dart';
 import '../theme/design.dart';
 import '../theme/icons.dart';
 import '../widgets/common.dart';
+import '../widgets/expressive.dart';
 
 /// What the engine found on GitHub: {current, latest, newer, notes, pageUrl, hasApk, size, ...}.
 typedef UpdateInfo = Map<String, Object?>;
@@ -22,6 +23,7 @@ Future<void> autoCheckForUpdate(BuildContext context) async {
   }
   if (info == null || info['newer'] != true || !context.mounted) return;
   await showModalBottomSheet<void>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     builder: (ctx) => SafeArea(
       child: Padding(
@@ -180,7 +182,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
       case _Phase.checking:
         status = const Padding(
           padding: EdgeInsets.all(24),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: LoadingIndicator()),
         );
       case _Phase.error:
         status = Text(_error ?? 'Something went wrong.', style: secondary);
@@ -206,7 +208,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
               ],
               const SizedBox(height: 16),
               if (_phase == _Phase.downloading) ...[
-                LinearProgressIndicator(value: _progress > 0 ? _progress : null),
+                WavyProgress(value: _progress > 0 ? _progress : null),
                 const SizedBox(height: 6),
                 Text('Downloading… ${(_progress * 100).round()}%', style: secondary),
               ] else if (info['hasApk'] != true)
@@ -233,43 +235,49 @@ class _UpdateScreenState extends State<UpdateScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: HeroIcon(AppIcons.back),
-          onPressed: () => Navigator.maybePop(context),
-        ),
-        title: const Text('Updates'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppDesign.screenH),
-        children: [
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('This version', style: context.text.labelLarge?.copyWith(color: context.textSecondary)),
-                const SizedBox(height: 2),
-                Text('Messages $current', style: context.text.titleLarge),
-                const SizedBox(height: 16),
-                status,
-              ],
+      backgroundColor: context.groupedPage,
+
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          CollapsingTitleBar(
+            leading: IconButton(
+              tooltip: 'Back',
+              icon: HeroIcon(AppIcons.back),
+              onPressed: () => Navigator.maybePop(context),
             ),
-          ),
-          const SizedBox(height: 12),
-          if (_phase != _Phase.checking && _phase != _Phase.downloading)
-            OutlinedButton(onPressed: _check, child: const Text('Check again')),
-          const SizedBox(height: 12),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: AppSwitchTile(
-              title: const Text('Check automatically'),
-              subtitle: Text('Once a day. Only reads the version number from GitHub.', style: context.text.bodySmall),
-              value: m.settings['updateAutoCheck'] != false,
-              onChanged: (v) => m.set('updateAutoCheck', v),
-            ),
+            title: 'Updates',
           ),
         ],
+        body: ListView(
+          padding: const EdgeInsets.all(AppDesign.screenH),
+          children: [
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('This version', style: context.text.labelLarge?.copyWith(color: context.textSecondary)),
+                  const SizedBox(height: 2),
+                  Text('Messages $current', style: context.text.titleLarge),
+                  const SizedBox(height: 16),
+                  status,
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_phase != _Phase.checking && _phase != _Phase.downloading)
+              OutlinedButton(onPressed: _check, child: const Text('Check again')),
+            const SizedBox(height: 12),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: AppSwitchTile(
+                title: const Text('Check automatically'),
+                subtitle: Text('Once a day. Only reads the version number from GitHub.', style: context.text.bodySmall),
+                value: m.settings['updateAutoCheck'] != false,
+                onChanged: (v) => m.set('updateAutoCheck', v),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

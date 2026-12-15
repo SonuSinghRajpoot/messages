@@ -11,6 +11,7 @@ import '../theme/motion.dart';
 import '../widgets/common.dart';
 import 'accounts.dart';
 import 'chat.dart';
+import '../widgets/expressive.dart';
 
 /// Bills (SPEC §10–11): found in SMS or added by hand, with reminders until paid.
 class BillsScreen extends StatefulWidget {
@@ -119,13 +120,16 @@ class _BillsScreenState extends State<BillsScreen> {
     ];
 
     return Scaffold(
+      backgroundColor: context.groupedPage,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-bills',
+        backgroundColor: context.colors.primaryContainer,
+        foregroundColor: context.colors.onPrimaryContainer,
         onPressed: () => showBillEditor(context),
         tooltip: 'Add bill',
         extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
         extendedIconLabelSpacing: 0,
-        icon: HeroIcon(AppIcons.plus, color: context.colors.onPrimary),
+        icon: HeroIcon(AppIcons.plus, color: context.colors.onPrimaryContainer),
         label: AnimatedSize(
           duration: Motion.medium,
           curve: Motion.emphasized,
@@ -145,21 +149,7 @@ class _BillsScreenState extends State<BillsScreen> {
         },
         child: CustomScrollView(
           slivers: [
-            SliverSafeArea(
-              bottom: false,
-              sliver: SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Bills', style: context.text.headlineMedium),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            largeTitleBar(context, 'Bills'),
             if (scanning != null)
               SliverToBoxAdapter(
                 child: Padding(
@@ -172,10 +162,7 @@ class _BillsScreenState extends State<BillsScreen> {
                         style: context.text.bodyMedium?.copyWith(color: context.textSecondary),
                       ),
                       const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(value: scanning, minHeight: 6),
-                      ),
+                      WavyProgress(value: scanning),
                     ],
                   ),
                 ),
@@ -595,6 +582,7 @@ class _InlineLink extends StatelessWidget {
 void showBillDetails(BuildContext context, Bill bill, {VoidCallback? onMarkPaid}) {
   HapticFeedback.selectionClick();
   showModalBottomSheet<void>(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     isScrollControlled: true,
     builder: (_) => _BillDetails(
@@ -687,29 +675,19 @@ class _AutoPaySection extends StatelessWidget {
       children: [
         SectionLabel(
           'Auto-pay · next 7 days',
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          padding: const EdgeInsets.fromLTRB(28, 20, 16, 0),
           trailing: Text(
             [if (inr > 0) Fmt.rupeesWhole(inr), ...foreign].join(' + '),
             style: context.text.labelLarge?.copyWith(color: context.textSecondary, fontFeatures: tabular),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+          padding: const EdgeInsets.fromLTRB(28, 2, 16, 8),
           child: Text('Debited automatically. Keep enough balance or limit.', style: secondary),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 4),
-          child: AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final (i, a) in items.indexed) ...[
-                  if (i > 0) Divider(height: 1, indent: 68, color: context.border),
-                  _AutoPayRow(a: a, today: today, available: _available(a)),
-                ],
-              ],
-            ),
-          ),
+        GroupedList(
+          margin: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 4),
+          children: [for (final a in items) _AutoPayRow(a: a, today: today, available: _available(a))],
         ),
       ],
     );
@@ -899,17 +877,10 @@ class _PaidHistoryState extends State<_PaidHistory> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 4),
-          child: SegmentedButton<_PaidView>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _PaidView.month, label: Text('By month')),
-              ButtonSegment(value: _PaidView.card, label: Text('By card')),
-            ],
-            selected: {view},
-            onSelectionChanged: (s) {
-              HapticFeedback.selectionClick();
-              m.set('paidView', s.first == _PaidView.card ? 'CARD' : 'MONTH');
-            },
+          child: ConnectedButtons<_PaidView>(
+            segments: const [(_PaidView.month, 'By month'), (_PaidView.card, 'By card')],
+            selected: view,
+            onChanged: (v) => m.set('paidView', v == _PaidView.card ? 'CARD' : 'MONTH'),
           ),
         ),
         AnimatedSwitcher(
@@ -934,19 +905,9 @@ class _PaidHistoryState extends State<_PaidHistory> {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 12),
-                  child: AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (final (i, b) in entry.value.indexed) ...[
-                          if (i > 0) Divider(height: 1, indent: 64, color: context.border),
-                          _PaidRow(bill: b),
-                        ],
-                      ],
-                    ),
-                  ),
+                GroupedList(
+                  margin: const EdgeInsets.fromLTRB(AppDesign.screenH, 0, AppDesign.screenH, 12),
+                  children: [for (final b in entry.value) _PaidRow(bill: b)],
                 ),
               ],
             ],
@@ -1177,6 +1138,7 @@ class _BillDetails extends StatelessWidget {
 /// Add or edit a bill in a bottom sheet; Save sits bottom-right.
 Future<void> showBillEditor(BuildContext context, {Bill? bill}) {
   return showModalBottomSheet(
+    sheetAnimationStyle: sheetMotion(context),
     context: context,
     isScrollControlled: true,
     builder: (_) => _BillEditor(bill: bill),

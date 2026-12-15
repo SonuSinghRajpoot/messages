@@ -14,6 +14,7 @@ import '../widgets/keyboard_resync.dart';
 import 'home.dart';
 import 'inbox.dart';
 import 'new_chat.dart';
+import '../widgets/expressive.dart';
 
 /// One conversation. Open by [threadId], or by [address] for a new chat.
 /// [messageId] + [find] jump to a search hit and highlight it.
@@ -71,6 +72,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   // Find in chat
   bool _finding = false;
+
+  /// Bubbles inside a group whose own time the user tapped to show.
+  final Set<int> _timeShown = {};
   final _findCtl = TextEditingController();
   List<int> _hits = const [];
   int _hitIndex = 0;
@@ -256,6 +260,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// The whole message in a sheet, selectable, for copying part of it.
   void _selectText(Message m) {
     showModalBottomSheet<void>(
+      sheetAnimationStyle: sheetMotion(context),
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
@@ -401,43 +406,37 @@ class _ChatScreenState extends State<ChatScreen> {
                     icon: HeroIcon(AppIcons.phone),
                     onPressed: () => Engine.call('dial', {'number': _address}),
                   ),
-                PopupMenuButton<String>(
+                ExpressiveMenu(
                   tooltip: 'Chat actions',
-                  icon: HeroIcon(AppIcons.more),
-                  onSelected: (v) {
-                    switch (v) {
-                      case 'find':
-                        setState(() => _finding = true);
-                      case 'pin':
-                        Engine.call('togglePin', {'threadId': _threadId}).then((_) => _loadInfo());
-                      case 'unread':
+                  groups: [
+                    [MenuEntry('Search in chat', () => setState(() => _finding = true))],
+                    [
+                      MenuEntry(
+                        pinned ? 'Unpin' : 'Pin',
+                        () => Engine.call('togglePin', {'threadId': _threadId}).then((_) => _loadInfo()),
+                      ),
+                      MenuEntry('Mark as unread', () {
                         _autoMarkRead = false;
                         Engine.call('setActiveThread', {'threadId': null});
                         Engine.call('markThreadUnread', {'threadId': _threadId});
                         Navigator.maybePop(context);
-                      case 'copy':
+                      }),
+                      MenuEntry(business ? 'Copy sender ID' : 'Copy number', () {
                         Engine.call('copy', {'text': _address});
                         showToast(context, 'Copied');
-                      case 'keep':
-                        final keep = info?['kept'] != true;
-                        AppScope.read(context)
-                            .setKeep(address: _address, name: name, keep: keep)
-                            .then((_) => _loadInfo());
-                        showToast(context, keep ? 'Never auto-deleted' : 'Auto-delete applies again');
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'find', child: Text('Search in chat')),
-                    PopupMenuItem(value: 'pin', child: Text(pinned ? 'Unpin' : 'Pin')),
-                    const PopupMenuItem(value: 'unread', child: Text('Mark as unread')),
-                    PopupMenuItem(value: 'copy', child: Text(business ? 'Copy sender ID' : 'Copy number')),
+                      }),
+                    ],
                     // Overrides OTP auto-delete and missed-call clean-up for this sender.
                     if (!(info?['isGroup'] == true) && _address.isNotEmpty)
-                      CheckedPopupMenuItem(
-                        value: 'keep',
-                        checked: info?['kept'] == true,
-                        child: const Text('Never auto-delete'),
-                      ),
+                      [
+                        MenuEntry('Never auto-delete', checked: info?['kept'] == true, () {
+                          final keep = info?['kept'] != true;
+                          AppScope.read(context)
+                              .setKeep(address: _address, name: name, keep: keep)
+                              .then((_) => _loadInfo());
+                          showToast(context, keep ? 'Never auto-deleted' : 'Auto-delete applies again');
+                        }),
+                      ],
                   ],
                 ),
               ],
@@ -464,6 +463,9 @@ class _ChatScreenState extends State<ChatScreen> {
                             final m = msgs[idx];
                             final prev = idx > 0 ? msgs[idx - 1] : null;
                             final showDay = prev == null || !Fmt.sameDay(prev.date, m.date);
+                            final next = idx < msgs.length - 1 ? msgs[idx + 1] : null;
+                            final joinTop = !showDay && _sameGroup(prev, m);
+                            final joinBottom = next != null && Fmt.sameDay(m.date, next.date) && _sameGroup(m, next);
                             final key = _keys.putIfAbsent(m.id, GlobalKey.new);
                             return Column(
                               key: key,
@@ -485,6 +487,12 @@ class _ChatScreenState extends State<ChatScreen> {
                                     sims: _sims,
                                     find: _finding ? _findCtl.text : null,
                                     current: _hits.isNotEmpty && _hits[_hitIndex] == m.id,
+                                    joinTop: joinTop,
+                                    joinBottom: joinBottom,
+                                    showTime: !joinBottom || _timeShown.contains(m.id),
+                                    onTap: () => setState(
+                                      () => _timeShown.contains(m.id) ? _timeShown.remove(m.id) : _timeShown.add(m.id),
+                                    ),
                                     onLongPress: () => _messageActions(m),
                                     onRetry: () => Engine.call('retry', {'id': m.id, 'subId': _subId}),
                                   ),
@@ -545,36 +553,65 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
+/// Messages from the same side within 5 minutes form a group: tight spacing, joined corners,
+/// one time line under the last. A failed or sending message always stands alone.
+bool _sameGroup(Message? a, Message b) =>
+    a != null &&
+    a.incoming == b.incoming &&
+    (b.date - a.date).abs() < 5 * 60 * 1000 &&
+    !a.failed &&
+    !b.failed &&
+    !a.pending &&
+    !b.pending &&
+    !a.scam &&
+    !b.scam;
+
 class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.message,
     required this.sims,
     required this.onLongPress,
     required this.onRetry,
+    required this.onTap,
     this.find,
     this.current = false,
+    this.joinTop = false,
+    this.joinBottom = false,
+    this.showTime = true,
   });
   final Message message;
   final List<Sim> sims;
-  final VoidCallback onLongPress, onRetry;
+  final VoidCallback onLongPress, onRetry, onTap;
   final String? find;
   final bool current;
+
+  /// Part of a group with the message above / below: the corners facing it are small.
+  final bool joinTop, joinBottom;
+
+  /// The time line under the bubble: the last of a group, or one the user tapped.
+  final bool showTime;
+
+  static const _big = Radius.circular(20);
+  static const _small = Radius.circular(6);
 
   @override
   Widget build(BuildContext context) {
     final m = message;
     final mine = !m.incoming;
+    // Tonal bubbles, as in Google Messages: pale blue for yours, soft grey for theirs, no borders.
     final bg = m.scam
         ? context.colors.errorContainer
         : mine
-        ? context.colors.primary
-        : context.card;
+        ? context.colors.primaryContainer
+        : receivedBubble(context);
     final fg = m.scam
         ? context.colors.onErrorContainer
         : mine
-        ? context.colors.onPrimary
+        ? context.colors.onPrimaryContainer
         : context.colors.onSurface;
-    final r = const Radius.circular(20);
+    // Corners on the sender's side tighten where the bubble meets its group neighbour.
+    final top = joinTop ? _small : _big;
+    final bottom = joinBottom ? _small : _big;
     final status = mine
         ? m.failed
               ? 'Not sent · Tap to retry'
@@ -592,7 +629,7 @@ class _Bubble extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: EdgeInsets.only(top: joinTop ? 1 : 4, bottom: joinBottom ? 1 : 4),
           child: Column(
             crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
@@ -602,23 +639,19 @@ class _Bubble extends StatelessWidget {
                 onLongPressHint: 'Message actions',
                 child: GestureDetector(
                   onLongPress: onLongPress,
-                  onTap: m.failed ? onRetry : null,
+                  onTap: m.failed ? onRetry : onTap,
                   child: _bubbleBox(
                     context,
                     decoration: BoxDecoration(
                       color: bg,
                       borderRadius: BorderRadius.only(
-                        topLeft: r,
-                        topRight: r,
-                        bottomLeft: mine ? r : const Radius.circular(6),
-                        bottomRight: mine ? const Radius.circular(6) : r,
+                        topLeft: mine ? _big : top,
+                        bottomLeft: mine ? _big : bottom,
+                        topRight: mine ? top : _big,
+                        bottomRight: mine ? bottom : _big,
                       ),
-                      border: mine && !m.scam
-                          ? (current ? Border.all(color: context.colors.secondary, width: 2) : null)
-                          : Border.all(
-                              color: current ? context.colors.primary : context.border,
-                              width: current ? 2 : 1,
-                            ),
+                      // Only the search hit being shown gets an outline.
+                      border: current ? Border.all(color: context.colors.primary, width: 2) : null,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -659,16 +692,17 @@ class _Bubble extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: OtpChip(label: 'Copy UTR', display: m.utr!, code: m.utr!, sensitive: false),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
-                child: Text(
-                  [Fmt.time(m.date), ?sim?.shortName, ?status].join(' · '),
-                  style: context.text.bodySmall?.copyWith(
-                    color: m.failed ? context.danger : context.textTertiary,
-                    fontSize: 11,
+              if (showTime)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
+                  child: Text(
+                    [Fmt.time(m.date), ?sim?.shortName, ?status].join(' · '),
+                    style: context.text.bodySmall?.copyWith(
+                      color: m.failed ? context.danger : context.textTertiary,
+                      fontSize: 11,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -805,17 +839,20 @@ class _ComposerState extends State<_Composer> {
                     style: context.text.bodyLarge?.copyWith(fontWeight: FontWeight.w400),
                     decoration: InputDecoration(
                       hintText: 'Message',
+                      // Filled pill with no outline, in the received-bubble grey.
+                      filled: true,
+                      fillColor: receivedBubble(context),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppDesign.pillRadius),
-                        borderSide: BorderSide(color: context.border),
+                        borderSide: BorderSide.none,
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppDesign.pillRadius),
-                        borderSide: BorderSide(color: context.border),
+                        borderSide: BorderSide.none,
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppDesign.pillRadius),
-                        borderSide: BorderSide(color: context.colors.primary, width: 2),
+                        borderSide: BorderSide.none,
                       ),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                     ),
@@ -930,3 +967,8 @@ class _FindBar extends StatelessWidget {
     ),
   );
 }
+
+/// Soft grey for received bubbles and the message box: a faint tint of the text colour over the
+/// page, so it works in light, dark and wallpaper colours.
+Color receivedBubble(BuildContext context) =>
+    Color.alphaBlend(context.colors.onSurface.withValues(alpha: context.isDark ? 0.10 : 0.06), context.colors.surface);
